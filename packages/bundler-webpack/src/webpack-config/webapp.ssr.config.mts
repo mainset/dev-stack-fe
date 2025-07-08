@@ -1,5 +1,5 @@
-import { NODE_ENV } from '@mainset/cli/runtime';
 import type { NodeEnv } from '@mainset/cli/runtime';
+import { NODE_ENV } from '@mainset/cli/runtime';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
 import type { Configuration } from 'webpack';
 import { merge } from 'webpack-merge';
@@ -20,6 +20,7 @@ const ssrWebappGeneralConfig = merge(ssrWebappWebpackConfigFragment, {
       template: path.join(runtimePathById.src, 'index.template.html'),
       filename: 'server.html',
     }),
+    new HtmlPreloadCssWebpackPlugin(),
   ],
 });
 */
@@ -72,7 +73,7 @@ const [ssrServerEnvBasedConfig, ssrWebappEnvBasedConfig] =
 export {
   generateSsrEnvBasedConfigs,
   ssrServerEnvBasedConfig,
-  ssrWebappEnvBasedConfig,
+  ssrWebappEnvBasedConfig
 };
 
 // NOTE: the config {ms-cli} runs when the app has no {config/webpack.config.mjs}
