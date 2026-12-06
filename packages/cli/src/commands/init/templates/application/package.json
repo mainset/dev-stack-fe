@@ -15,8 +15,8 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
-    "@mainset/bundler-webpack": "^0.5.1",
-    "@mainset/cli": "^0.7.6",
+    "@mainset/bundler-webpack": "^0.5.2",
+    "@mainset/cli": "^0.7.7",
     "@mainset/toolkit-js": "^0.2.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/react": "^19.2.18",
