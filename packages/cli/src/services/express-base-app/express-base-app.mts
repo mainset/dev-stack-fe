@@ -11,6 +11,15 @@ import defaultExpressConfig from './express-base-app.config.json' with { type: '
 interface ServeStaticConfig {
   rootPath?: string; // Path to the directory containing static files
   publicPath?: string; // URL path to serve static files from
+  /**
+   * A client-routed app: a page URL that matches no file gets
+   * `<rootPath>/index.html` — as webpack-dev-server's option of the same name
+   * does in development — so a deep link or a reload opens the app instead of
+   * a 404. Page URLs only: a request that doesn't accept HTML, or whose last
+   * segment has a file extension (a missing `/js/main.js`), still 404s.
+   * @default true — inert for an SSR app, whose build has no index.html
+   */
+  historyApiFallback?: boolean;
 }
 
 interface ExpressBaseAppConfig {
@@ -51,6 +60,11 @@ class ExpressBaseApp {
       proxyConfigByPath,
     });
 
+    // NOTE: last — only what no file and no proxy rule answered
+    this.appUseHistoryApiFallback({
+      serveStatics,
+    });
+
     this.startListening = this.startListening.bind(this);
   }
 
@@ -87,6 +101,49 @@ class ExpressBaseApp {
   }: Pick<ExpressBaseAppConfig, 'proxyConfigByPath'>) {
     Object.values(proxyConfigByPath).forEach((proxyConfig) => {
       this.app.use(createProxyMiddleware(proxyConfig));
+    });
+  }
+
+  private appUseHistoryApiFallback({
+    serveStatics,
+  }: Pick<ExpressBaseAppConfig, 'serveStatics'>) {
+    serveStatics?.forEach((customServeStaticConfig) => {
+      const serveStaticConfig = {
+        ...defaultExpressConfig.serveStatics[0],
+        ...customServeStaticConfig,
+      };
+
+      if (!serveStaticConfig.historyApiFallback) {
+        return;
+      }
+
+      // NOTE: resolved like {express.static}'s root — from the working directory
+      const indexHtmlPath = path.resolve(
+        serveStaticConfig.rootPath,
+        'index.html',
+      );
+
+      this.app.use(serveStaticConfig.publicPath, (req, res, next) => {
+        const isPageRequest =
+          (req.method === 'GET' || req.method === 'HEAD') &&
+          Boolean(req.headers.accept?.includes('text/html')) &&
+          // NOTE: a last segment with an extension names a file, not a route
+          path.posix.extname(req.path) === '';
+
+        if (!isPageRequest) {
+          next();
+
+          return;
+        }
+
+        res.sendFile(indexHtmlPath, (error?: Error & { status?: number }) => {
+          // NOTE: a folder without an index.html (an SSR build, a second
+          // `serveStatics` entry) has no page to give: the request goes on
+          if (error) {
+            next(error.status === 404 ? undefined : error);
+          }
+        });
+      });
     });
   }
 
