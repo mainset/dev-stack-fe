@@ -35,7 +35,8 @@
   },
   "scripts": {
     "build": "ms-cli source-code --exec compile",
-    "dev": "cross-env NODE_ENV=development ms-cli source-code --exec watch"
+    "dev": "cross-env NODE_ENV=development ms-cli source-code --exec watch",
+    "test": "node --test \"test/**/*.test.mjs\""
   },
   "dependencies": {
     "@babel/cli": "^8.0.4",
@@ -53,6 +54,7 @@
     "null-loader": "^4.0.1",
     "postcss": "^8.5.21",
     "postcss-loader": "^8.2.1",
+    "postcss-selector-parser": "^7.1.4",
     "sass": "^1.101.3",
     "sass-loader": "^17.0.0",
     "style-loader": "^4.0.0",

@@ -124,6 +124,9 @@ importers:
       postcss-loader:
         specifier: ^8.2.1
         version: 8.2.1(@rspack/core@1.7.12(@swc/helpers@0.5.23))(postcss@8.5.21)(typescript@5.9.3)(webpack@5.110.3)
+      postcss-selector-parser:
+        specifier: ^7.1.4
+        version: 7.1.4
       sass:
         specifier: ^1.101.3
         version: 1.101.3
