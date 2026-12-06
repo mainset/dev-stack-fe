@@ -3,7 +3,8 @@
   "serveStatics": [
     {
       "rootPath": "./dist",
-      "publicPath": "/"
+      "publicPath": "/",
+      "historyApiFallback": true
     }
   ]
 }
