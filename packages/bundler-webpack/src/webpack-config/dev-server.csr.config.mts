@@ -20,7 +20,6 @@ const generateCsrDevServerWebappEnvBasedConfig = (
   paths: WebAppPaths,
 ): WebpackConfig & DevServerConfig =>
   merge(generateCsrWebappEnvBasedConfig(paths), {
-    devtool: 'inline-source-map',
     devServer: {
       port: process.env.PORT || 3000,
       static: {

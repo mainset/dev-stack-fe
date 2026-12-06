@@ -10,6 +10,7 @@ import {
 
 const DEV__WEBPACK_CONFIG_FRAGMENT: Configuration = {
   mode: 'development',
+  devtool: 'inline-source-map',
   output: {
     filename: 'js/[name].js',
     chunkFilename: 'js/[id].js',
