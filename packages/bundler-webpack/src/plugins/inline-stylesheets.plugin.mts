@@ -19,6 +19,9 @@ const PLUGIN_NAME = 'InlineStylesheetsPlugin';
 // Trade-off: the browser can no longer cache the CSS apart from the page — it
 // comes with every HTML document. Worth it for a small stylesheet on pages
 // that are mostly a first visit; for a big one, keep the <link>.
+// An SSR page can have both: its server passes the page to inlineCriticalCss
+// (@mainset/bundler-webpack/module-federation/ssr-head), which keeps only the
+// rules the page's markup uses and links the whole files after the markup.
 // Opt-in: add it to the webapp compilation's plugins.
 class InlineStylesheetsPlugin {
   apply(compiler: Compiler) {

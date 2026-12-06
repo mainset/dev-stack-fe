@@ -10,6 +10,19 @@ import {
   CSS_STYLES__RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
 } from './module-rules/index.mjs';
 
+// The CSS of a chunk loaded later goes at the end of <body>, not of <head>:
+// after every stylesheet the page already has, wherever it is. An SSR page
+// with critical CSS links its whole stylesheets at the end of <body>
+// (inlineCriticalCss, ../../module-federation/ssr-head). Appended to <head>, a
+// chunk's CSS would come before them, and lose to their rules of the same
+// specificity, which it beats everywhere else.
+// NOTE: mini-css-extract-plugin writes it into the browser's runtime as it is
+// (toString()): an arrow function (a method's text doesn't parse alone),
+// using nothing from this module's scope.
+const insertAfterEveryStylesheet = (linkTag: HTMLLinkElement) => {
+  (document.body || document.head).appendChild(linkTag);
+};
+
 const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
   mode: 'production',
   output: {
@@ -79,6 +92,7 @@ const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
     new MiniCssExtractPlugin({
       filename: 'css/[name].[chunkhash:8].min.css',
       chunkFilename: 'css/[id].[chunkhash:8].min.css',
+      insert: insertAfterEveryStylesheet,
     }),
   ],
 };
