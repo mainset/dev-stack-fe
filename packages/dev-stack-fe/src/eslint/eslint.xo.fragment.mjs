@@ -16,6 +16,15 @@ const eslintXoFragment = defineConfig([
     rules: {
       // override: {eslint-config-xo}
       'capitalized-comments': 'off',
+      // override: {eslint-config-xo} requires the `v` flag, which TypeScript
+      // accepts only from an ES2024 target (TS1501) — this package's
+      // tsconfigs target ES2016/ES2017. Either flag makes a regex Unicode-aware.
+      // NOTE: `{}`, not just the severity — that would keep XO's options
+      'require-unicode-regexp': ['error', {}],
+      // override: {eslint-config-xo} wants a line break inside every brace;
+      // Prettier prints an empty block as `{}` (`() => {}`), so no code passes
+      // both. eslint-config-prettier doesn't turn this newer rule off.
+      '@stylistic/curly-newline': 'off',
     },
   },
 ]);

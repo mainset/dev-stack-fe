@@ -8,11 +8,17 @@ import { eslintXoFragment } from './eslint.xo.fragment.mjs';
 
 const eslintMainsetConfig = defineConfig([
   ...eslintCommonFragment,
-  ...eslintTypeScriptFragment,
   ...eslintXoFragment,
+  // NOTE: after XO — see the fragment
+  ...eslintTypeScriptFragment,
   ...eslintReactFragment,
   ...eslintPrettierFragment,
-  globalIgnores(['**/node_modules/**/*', '**/dist/**/*']),
+  globalIgnores([
+    '**/node_modules/**/*',
+    '**/dist/**/*',
+    // Module Federation's generated types of a host's remotes
+    '**/@mf-types/**/*',
+  ]),
 ]);
 
 export { eslintMainsetConfig };
