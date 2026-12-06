@@ -16,6 +16,12 @@ interface ServeStaticConfig {
 interface ExpressBaseAppConfig {
   listenPort?: number;
   serveStatics?: ServeStaticConfig[];
+  /**
+   * http-proxy-middleware's options, one rule each: its {pathFilter} picks the
+   * requests, which are forwarded with their path as it is ({pathRewrite}
+   * changes it). @mainset/bundler-webpack's dev server reads the same
+   * `config/proxy.config.mjs`.
+   */
   proxyConfigByPath?: Record<string, Options>;
 }
 
@@ -72,14 +78,15 @@ class ExpressBaseApp {
     });
   }
 
+  // NOTE: not mounted at a path (`app.use(proxyPath, …)`): Express strips a
+  // mount path from the request, so a rule forwarded `/landing/js/main.js` as
+  // `/js/main.js`, while webpack-dev-server, reading the same config, forwards
+  // it whole. Each rule's {pathFilter} picks its requests in both servers.
   private appUseProxyMiddleware({
     proxyConfigByPath = {},
   }: Pick<ExpressBaseAppConfig, 'proxyConfigByPath'>) {
-    Object.keys(proxyConfigByPath)?.forEach((proxyPath) => {
-      this.app.use(
-        proxyPath,
-        createProxyMiddleware(proxyConfigByPath[proxyPath]),
-      );
+    Object.values(proxyConfigByPath).forEach((proxyConfig) => {
+      this.app.use(createProxyMiddleware(proxyConfig));
     });
   }
 
