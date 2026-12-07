@@ -84,10 +84,14 @@ function registerNodeSourcerCommand(program: Command) {
         console.log('\n🏗️  [mainset cli] node-sourcer: watch');
 
         try {
-          // Step 1: purge dist folder
-          execImmediatePurgeDist();
+          // NOTE: no purge of {dist} here, unlike the build: the previous
+          // build's files stay in place while the watch rewrites them, so
+          // whatever imports this package meanwhile (another package's watch,
+          // an app's dev server started in parallel) never finds them missing.
+          // A source file deleted since then keeps its stale output until the
+          // next build.
 
-          // Step 2: watch source code
+          // Step 1: watch source code
           runStreamingRslibCLICommand(
             [
               'build',
@@ -103,7 +107,7 @@ function registerNodeSourcerCommand(program: Command) {
             },
           );
 
-          // Step 3: watch type only
+          // Step 2: watch type only
           runStreamingTypeScriptCompileTypeOnly();
         } catch (error) {
           initProcessCatchErrorLogger('node-sourcer', error, 'watch');
