@@ -54,7 +54,7 @@ const nodeSourcerCommonPresetRslib = defineConfig({
     entry: {
       index: process.env.MS_CLI__RSLIB_BUNDLESS_MODE
         ? // NOTE: the {.replace} is required to make the path work on Windows OS
-          path.join(runtimePathById.src, '/**/*').replace(/\\/g, '/')
+          path.join(runtimePathById.src, '/**/*').replace(/\\/gu, '/')
         : path.join(runtimePathById.src, 'index.mts'),
     },
   },
@@ -63,6 +63,11 @@ const nodeSourcerCommonPresetRslib = defineConfig({
     distPath: {
       root: runtimePathById.dist,
     },
+    // NOTE: `ms-cli node-sourcer` owns cleaning {dist}: `build` purges it first,
+    // `watch` keeps it. Rslib's own clean ('auto') would empty {dist/esm} and
+    // {dist/cjs} as a watch starts, and for that moment the packages and apps
+    // importing this one (often started in parallel) find its files missing.
+    cleanDistPath: false,
   },
 });
 
