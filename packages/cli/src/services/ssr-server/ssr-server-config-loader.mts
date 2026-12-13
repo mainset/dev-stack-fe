@@ -10,6 +10,10 @@ import { NODE_ENV, parseCliOptions } from '../../runtime/index.mjs';
 // the process runner, whose ProcessManager installs signal handlers on import.
 import { consoleColorize } from '../../utils/console-colorize.mjs';
 import type { ExpressBaseAppConfig } from '../express-base-app/index.mjs';
+import {
+  haveRemotesBeenRebuilt,
+  recordRemoteVersions,
+} from './ssr-remotes-dev-reload.mjs';
 
 // Step-1: parse CLI arguments
 
@@ -181,6 +185,12 @@ async function importStartupSSRServerConfig(): Promise<SSRConfigParams> {
 // only each path's render function is refreshed afterwards.
 let ssrServerConfig: SSRConfigParams = await importStartupSSRServerConfig();
 
+// NOTE: the remotes this config loaded, as they are now — so a remote's first
+// rebuild after startup already counts as one (see ssr-remotes-dev-reload.mts).
+if (isDevelopment) {
+  await recordRemoteVersions();
+}
+
 const describeRenderSSRContentPaths = ({
   renderSSRContentByPath,
 }: SSRConfigParams) => Object.keys(renderSSRContentByPath).join(', ');
@@ -239,10 +249,16 @@ async function reloadSSRServerConfig(): Promise<SSRConfigParams> {
   return ssrServerConfig;
 }
 
-// NOTE: no {NODE_ENV} check needed here — {isSSRServerConfigStale} is only ever
-// set by the {development} only watcher above, so production always takes the
-// first return and pays nothing per request.
+// NOTE: production pays nothing per request: {isSSRServerConfigStale} is only
+// ever set in {development} (the watcher above, the remotes check below).
 async function getSSRServerConfig(): Promise<SSRConfigParams> {
+  // NOTE: a Module Federation remote rebuilt by its own dev server changes
+  // nothing in this host's output folder, so the watcher above can't see it.
+  // Asked here, before a render, so this very render already gets the new code.
+  if (isDevelopment && (await haveRemotesBeenRebuilt())) {
+    isSSRServerConfigStale = true;
+  }
+
   if (!isSSRServerConfigStale) {
     return ssrServerConfig;
   }
