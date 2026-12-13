@@ -288,6 +288,13 @@ const generateModuleFederationSSRContainerWebpackConfig = (
         // Node process fetches it over HTTP, so it has to be served.
         path: path.join(runtimePathById.dist, 'public'),
         library: { type: 'commonjs-module' },
+        // NOTE: content-hashed, so {ssr-remoteEntry.js} (it maps chunk ids to
+        // these names) changes with every rebuild that changes a chunk. That
+        // change is how a host's dev SSR server notices the remote was rebuilt
+        // (see ssr-server-config-loader.mts in @mainset/cli); and in
+        // production a host that loaded the previous entry never fetches a
+        // chunk of the next deploy under the same name.
+        chunkFilename: '[name].[contenthash].mjs',
       },
       experiments: { outputModule: false },
       plugins: [
@@ -307,6 +314,12 @@ const generateModuleFederationSSRContainerWebpackConfig = (
               remotes: pluginRemotes,
               exposes,
               shared,
+              // NOTE: the browser build writes {mf-manifest.json} and
+              // {mf-stats.json} into the same folder; two compilers writing
+              // one file at once left it corrupt (two JSON documents in a
+              // row). Hosts load this container by its URL, never through a
+              // manifest, so it publishes none.
+              manifest: false,
             },
             pluginOptions,
           ),
