@@ -190,13 +190,15 @@ process can fetch and run (`ssr-remoteEntry.js`). It returns a whole config, not
 reuses the SSR server base (its loaders, with CSS nulled out) _without_ its entry, and
 webpack-merge can't remove a key.
 
-| Sets                                                        | Because                                                                                                                                                                               |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `target: false` (not the base's `'node'`)                   | `'node'` bakes in filesystem `require()` chunk loading before `StreamingTargetPlugin` can switch it to HTTP. Loading an exposed module's async chunk from another process then fails. |
-| `library: { type: 'commonjs-module' }` (output and plugin)  | a Node host fetches the remote entry, wraps it in `require()`, and reads `module.exports`. The browser container's `var <name> = …` global is lost in that wrapper.                   |
-| `output.path: dist/public`                                  | the host fetches it over HTTP, so it must be served (not in `dist/private`).                                                                                                          |
-| `NodeFederationPlugin`, even if the remote consumes nothing | plain `ModuleFederationPlugin` leaves the exposed module's async chunks on filesystem loading.                                                                                        |
-| `StreamingTargetPlugin`, `Utf8ChunkLoadingPlugin`           | as for the host.                                                                                                                                                                      |
+| Sets                                                        | Because                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `target: false` (not the base's `'node'`)                   | `'node'` bakes in filesystem `require()` chunk loading before `StreamingTargetPlugin` can switch it to HTTP. Loading an exposed module's async chunk from another process then fails.                                                         |
+| `library: { type: 'commonjs-module' }` (output and plugin)  | a Node host fetches the remote entry, wraps it in `require()`, and reads `module.exports`. The browser container's `var <name> = …` global is lost in that wrapper.                                                                           |
+| `output.path: dist/public`                                  | the host fetches it over HTTP, so it must be served (not in `dist/private`).                                                                                                                                                                  |
+| `NodeFederationPlugin`, even if the remote consumes nothing | plain `ModuleFederationPlugin` leaves the exposed module's async chunks on filesystem loading.                                                                                                                                                |
+| `output.chunkFilename: [name].[contenthash].mjs`            | `ssr-remoteEntry.js` maps chunk ids to these names, so it changes with every rebuild of a chunk: how a host's dev SSR server notices the remote was rebuilt. In production, a host never fetches a chunk of the next deploy by the same name. |
+| `manifest: false`                                           | the webapp writes `mf-manifest.json` / `mf-stats.json` into the same folder; two compilers writing them at once corrupted them. Hosts load the container by its URL.                                                                          |
+| `StreamingTargetPlugin`, `Utf8ChunkLoadingPlugin`           | as for the host.                                                                                                                                                                                                                              |
 
 Give it the **server-facing** `output.publicPath`: the address the host's server reaches the remote
 at (in Docker, a service name; never `localhost`). Asset URLs (images) still have to be the
@@ -233,8 +235,8 @@ it points to the CSS, so the page paints unstyled (FOUC) until the chunk loads.
 [`buildRemoteHeadTags`](#buildremoteheadtags).
 
 - **Data source.** Module Federation's own manifest (`assets.css.sync` per expose), read from the
-  compilation, never from disk. The webapp and the SSR container both write `mf-manifest.json` into
-  the same folder; the last one wins, and the server one has no CSS.
+  compilation, never from disk (only the webapp writes `mf-manifest.json`; the SSR container
+  publishes none).
 - **`href`** is exactly `publicPath + file`: what webpack's CSS loader compares against. A
   `<link href>` or `<style data-href>` with that URL counts as already on the page, so it isn't
   fetched again after hydration. That's why `output.publicPath` must be absolute, not `'auto'`.
