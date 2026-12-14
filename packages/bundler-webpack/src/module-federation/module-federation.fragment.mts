@@ -27,6 +27,7 @@ import type {
 import { PreloadStartupScriptsPlugin } from './preload-startup-scripts.plugin.mjs';
 import { RemoteScriptsPlugin } from './remote-scripts.plugin.mjs';
 import { RemoteStylesheetsPlugin } from './remote-stylesheets.plugin.mjs';
+import { SSRDevUpstreamsPlugin } from './ssr-dev-upstreams.plugin.mjs';
 import { Utf8ChunkLoadingPlugin } from './utf8-chunk-loading.plugin.mjs';
 
 // NOTE: an SSR host's server entry has to reach its SSR config through a
@@ -241,6 +242,15 @@ const generateModuleFederationSSRServerWebpackConfigFragment = ({
       // utf8-chunk-loading.plugin.mts (a build warning says when).
       new Utf8ChunkLoadingPlugin(),
       generateSSRRemotesDefinePlugin(remotes),
+      // NOTE: so @mainset/cli's SSR dev server reloads this host's server
+      // once a remote is rebuilt (in a build, it writes nothing)
+      new SSRDevUpstreamsPlugin(
+        Object.entries(remotes ?? {}).flatMap(([remoteName, remote]) =>
+          remote.ssrServerEntry
+            ? [{ name: remoteName, url: remote.ssrServerEntry }]
+            : [],
+        ),
+      ),
     ],
   };
 };
@@ -288,12 +298,11 @@ const generateModuleFederationSSRContainerWebpackConfig = (
         // Node process fetches it over HTTP, so it has to be served.
         path: path.join(runtimePathById.dist, 'public'),
         library: { type: 'commonjs-module' },
-        // NOTE: content-hashed, so {ssr-remoteEntry.js} (it maps chunk ids to
-        // these names) changes with every rebuild that changes a chunk. That
-        // change is how a host's dev SSR server notices the remote was rebuilt
-        // (see ssr-server-config-loader.mts in @mainset/cli); and in
-        // production a host that loaded the previous entry never fetches a
-        // chunk of the next deploy under the same name.
+        // NOTE: content-hashed: a host that loaded one build's
+        // {ssr-remoteEntry.js} fetches its chunks lazily, maybe after the next
+        // build (or deploy) replaced them — under their own names, it still
+        // gets the ones that entry was built with, never a newer chunk under
+        // the old name.
         chunkFilename: '[name].[contenthash].mjs',
       },
       experiments: { outputModule: false },

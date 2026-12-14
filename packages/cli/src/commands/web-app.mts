@@ -12,7 +12,6 @@ import {
   execImmediateCommand,
   initProcessCatchErrorLogger,
   runStreamingCommand,
-  runStreamingInSync,
 } from '../utils/index.mjs';
 import { execImmediatePurgeDist } from './process-runner-chunks/index.mjs';
 
@@ -145,63 +144,22 @@ function registerWebAppCommand(program: Command) {
           if (options.serveMode === 'ssr') {
             // ========== [Serve] SSR mode ==========
 
-            /*
-            // Step 1: watch:ssr-server start ssr server
-            runStreamingRslibCLICommand([
-              'build',
-              '--config',
-              rslibSSRConfigPath,
-              '--watch',
-            ]);
-            */
+            // NOTE: one process compiles the app and runs its server: see
+            // services/ssr-dev-server (why not {webpack --watch} plus
+            // {node --watch}: there, nothing knew when a build was done).
+            process.env.MS_CLI__WEBPACK_SERVE_MODE = 'ssr';
 
-            // NOTE: a compiled config left over from the previous run would
-            // satisfy {waitForFile} below straight away, booting the server on a
-            // stale bundle — including stale route paths, which Express registers
-            // only once, at startup. Removing it makes the server wait for THIS
-            // run's first build.
-            fs.rmSync(ssrServerConfigCompiledPath, { force: true });
-
-            // NOTE: node SSR server requires webpack to compile web app files first
-            runStreamingInSync([
-              // Step 2: watch:ssr-webapp source code of web app
-              {
-                runCommand: () =>
-                  runStreamingCommand(
-                    webpackCLICommandPath,
-                    ['--config', webpackSSRConfigPath, '--watch'],
-                    {
-                      env: {
-                        MS_CLI__WEBPACK_SERVE_MODE: 'ssr',
-                      },
-                    },
-                  ),
-                // NOTE: the SSR webapp config compiles two bundles (server + browser),
-                // so waiting on stdout text can't reliably tell when the server one
-                // specifically is ready — wait for its actual compiled file instead.
-                waitForFile: ssrServerConfigCompiledPath,
-              },
-              // Step 3: start:ssr-server which is compiled web app and ssr-server code
-              {
-                // NOTE: deliberately NOT {node --watch}. The SSR server already
-                // re-imports the compiled config by itself after every rebuild
-                // (see ssr-server-config-loader.mts), so {--watch} only added a
-                // full process restart on top — triggered by the first byte
-                // webpack wrote, which let the fresh process import a truncated
-                // bundle ("Cannot destructure property 'renderSSRContentByPath'
-                // ... as it is undefined") and crash, or crash on a bundle built
-                // mid-refactor, and stay down until the next change.
-                runCommand: () =>
-                  runStreamingCommand('node', [
-                    // '--watch', // Enable watch mode for {node}
-                    ssrServerEntryPath,
-                    '--ssrServerConfig',
-                    ssrServerConfigCompiledPath,
-                  ]),
-              },
-            ]).catch((error) => {
-              initProcessCatchErrorLogger('web-app', error, 'watch');
-            });
+            import('../services/ssr-dev-server/index.mjs')
+              .then(({ startSSRDevServer }) =>
+                startSSRDevServer({
+                  webpackConfigPath: webpackSSRConfigPath,
+                  ssrServerEntryPath,
+                  ssrServerConfigPath: ssrServerConfigCompiledPath,
+                }),
+              )
+              .catch((error) => {
+                initProcessCatchErrorLogger('web-app', error, 'serve');
+              });
           } else {
             // ========== [Serve] CSR mode ==========
             const webpackDevServerConfigPath = fs.existsSync(

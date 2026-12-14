@@ -174,6 +174,7 @@ A **host's** server compilation, the one that renders pages with its remotes' se
 | `StreamingTargetPlugin`                                                 | loads the remotes' async chunks over HTTP, instead of from this app's disk.                                                                                                                                                                                                                                                                    |
 | [`Utf8ChunkLoadingPlugin`](#utf8chunkloadingplugin)                     | an upstream bug corrupts UTF-8 in remote chunks.                                                                                                                                                                                                                                                                                               |
 | `DefinePlugin`: `MS_MODULE_FEDERATION__SSR_REMOTES`                     | each remote's name, `remoteEntry.js` URL, and the URLs of its `ssr-stylesheets.json` / `ssr-scripts.json` (next to `ssrServerEntry`). [`buildRemoteHeadTags`](#buildremoteheadtags) reads it, so a host passes nothing. Baked in at build time: remote URLs are build inputs, and a production container may not have them in its environment. |
+| [`SSRDevUpstreamsPlugin`](#ssrdevupstreamsplugin)                       | under `@mainset/cli`'s SSR dev server only: names the remotes' dev servers, so the host's server starts again with a remote's new code once it is rebuilt.                                                                                                                                                                                     |
 
 Pass it only the remotes that have an `ssrServerEntry`; it throws for one without.
 
@@ -190,15 +191,15 @@ process can fetch and run (`ssr-remoteEntry.js`). It returns a whole config, not
 reuses the SSR server base (its loaders, with CSS nulled out) _without_ its entry, and
 webpack-merge can't remove a key.
 
-| Sets                                                        | Because                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `target: false` (not the base's `'node'`)                   | `'node'` bakes in filesystem `require()` chunk loading before `StreamingTargetPlugin` can switch it to HTTP. Loading an exposed module's async chunk from another process then fails.                                                         |
-| `library: { type: 'commonjs-module' }` (output and plugin)  | a Node host fetches the remote entry, wraps it in `require()`, and reads `module.exports`. The browser container's `var <name> = …` global is lost in that wrapper.                                                                           |
-| `output.path: dist/public`                                  | the host fetches it over HTTP, so it must be served (not in `dist/private`).                                                                                                                                                                  |
-| `NodeFederationPlugin`, even if the remote consumes nothing | plain `ModuleFederationPlugin` leaves the exposed module's async chunks on filesystem loading.                                                                                                                                                |
-| `output.chunkFilename: [name].[contenthash].mjs`            | `ssr-remoteEntry.js` maps chunk ids to these names, so it changes with every rebuild of a chunk: how a host's dev SSR server notices the remote was rebuilt. In production, a host never fetches a chunk of the next deploy by the same name. |
-| `manifest: false`                                           | the webapp writes `mf-manifest.json` / `mf-stats.json` into the same folder; two compilers writing them at once corrupted them. Hosts load the container by its URL.                                                                          |
-| `StreamingTargetPlugin`, `Utf8ChunkLoadingPlugin`           | as for the host.                                                                                                                                                                                                                              |
+| Sets                                                        | Because                                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `target: false` (not the base's `'node'`)                   | `'node'` bakes in filesystem `require()` chunk loading before `StreamingTargetPlugin` can switch it to HTTP. Loading an exposed module's async chunk from another process then fails.                            |
+| `library: { type: 'commonjs-module' }` (output and plugin)  | a Node host fetches the remote entry, wraps it in `require()`, and reads `module.exports`. The browser container's `var <name> = …` global is lost in that wrapper.                                              |
+| `output.path: dist/public`                                  | the host fetches it over HTTP, so it must be served (not in `dist/private`).                                                                                                                                     |
+| `NodeFederationPlugin`, even if the remote consumes nothing | plain `ModuleFederationPlugin` leaves the exposed module's async chunks on filesystem loading.                                                                                                                   |
+| `output.chunkFilename: [name].[contenthash].mjs`            | a host loads the chunks lazily, maybe after the next build or deploy replaced them: by their own names, it still gets the ones its `ssr-remoteEntry.js` was built with, never a newer chunk under the same name. |
+| `manifest: false`                                           | the webapp writes `mf-manifest.json` / `mf-stats.json` into the same folder; two compilers writing them at once corrupted them. Hosts load the container by its URL.                                             |
+| `StreamingTargetPlugin`, `Utf8ChunkLoadingPlugin`           | as for the host.                                                                                                                                                                                                 |
 
 Give it the **server-facing** `output.publicPath`: the address the host's server reaches the remote
 at (in Docker, a service name; never `localhost`). Asset URLs (images) still have to be the
@@ -280,6 +281,26 @@ graph:
 It reads `ProvideSharedModule._name`, an internal of `@module-federation/enhanced` 2.x. If a release
 renames it, shared libraries just aren't preloaded and a build warning says so.
 
+### `SSRDevUpstreamsPlugin`
+
+[`ssr-dev-upstreams.plugin.mts`](./ssr-dev-upstreams.plugin.mts). An SSR host's server
+compilation. A host's server loads its remotes' code at runtime, from their own dev servers, so
+nothing in the host's build changes when a remote is rebuilt. Under `@mainset/cli`'s SSR dev
+server (`ms-cli web-app --exec serve`), this plugin writes `ssr-server.dev-upstreams.json` next to
+the compiled SSR config: each remote's name and `ssrServerEntry`. The dev server then follows those
+dev servers' builds:
+
+- it starts the host's server once every remote has built (no script needs to wait for them);
+- while a remote rebuilds, page requests wait;
+- once it has rebuilt, the host's server starts again in a new process, which loads the remote's
+  new code, and open pages reload.
+
+A remote served by something else (a CDN, a static server) is loaded as it is, and never reloads
+the host. Only a host's own remotes are followed, not the remotes of those remotes.
+
+The file's name comes from the `MS_CLI__SSR_DEV__UPSTREAMS_FILENAME` environment variable, which
+the dev server sets: in a build, or with an older CLI, the plugin writes nothing.
+
 ### `Utf8ChunkLoadingPlugin`
 
 [`utf8-chunk-loading.plugin.mts`](./utf8-chunk-loading.plugin.mts). Host server and remote SSR
@@ -314,7 +335,9 @@ It reads `MS_MODULE_FEDERATION__SSR_REMOTES` (set by the server generator), so i
 arguments.
 
 - **Caching.** Each file is fetched once per process, and the tags are built once. That assumes the
-  host restarts when a remote deploys, the same as for the remote's server code.
+  host restarts when a remote deploys, the same as for the remote's server code. In development,
+  `@mainset/cli`'s dev server starts the host's server again whenever a remote is rebuilt (see
+  [`SSRDevUpstreamsPlugin`](#ssrdevupstreamsplugin)).
 - **Never throws.** A page without these is slower or briefly unstyled, which is no reason for a 500. A 404 (a remote built with an older bundler-webpack) is logged once and remembered as empty.
   Other failures are logged and retried on the next request.
 - **Every exposed module, on every page.** That's right when the host imports all its remotes'
@@ -423,9 +446,8 @@ A few requirements are app code, so the toolchain can't add them:
   ```
 
   `webpackMode: "eager"` matters for more than size. With a separate chunk,
-  `StreamingTargetPlugin`'s file loader calls `require` inside the ESM server bundle. That happens
-  only on the dev server's in-process reload. The promise then never settles, and the SSR server
-  dies.
+  `StreamingTargetPlugin`'s file loader would load it with `require`, which the ESM server bundle
+  doesn't have (`require is not defined`): the promise never settles, and the SSR server dies.
 
 - **`self` in Node.** The reference host aliases `globalThis.self = globalThis` in that entry,
   before anything loads a remote. Browser-target remote code refers to `self`
@@ -456,3 +478,4 @@ check each one against the new runtime.
 | Critical CSS per request, full files linked at the end of `<body>` | page weight with a large design-system stylesheet                | the `ssr-head` helper is bundler-independent; the critical `<style>` must not look like the full file to the new CSS loader.                                  |
 | CSS loaded later appended after the page's stylesheets             | cascade order with body-end links                                | check where the new runtime inserts lazy CSS (Vite's preload helper appends to `<head>`).                                                                     |
 | Generated files never trigger the watcher                          | rebuild loops when polling (Docker)                              | ignore the plugin's manifest, types and diagnostics folders.                                                                                                  |
+| A host's SSR remotes named to the CLI's dev server                 | the host's SSR keeps a rebuilt remote's old code                 | when `MS_CLI__SSR_DEV__UPSTREAMS_FILENAME` is set, write `{ "upstreams": [{ "name", "url" }] }` under that name next to the compiled SSR config.              |
