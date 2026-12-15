@@ -20,11 +20,11 @@ import path from 'path';
 import { runtimePathById } from '../../runtime/index.mjs';
 import { consoleColorize } from '../../utils/console-colorize.mjs';
 import { DevEvents, sendDevClientScript } from './dev-events.mjs';
+import { InspectorHandover } from './inspector-handover.mjs';
 import { RenderProcess, hasDroppedInspectorFlags } from './render-process.mjs';
+import { RequestGate } from './request-gate.mjs';
 import {
   type SSRDevBuildEvent,
-  type SSRDevInspectAddress,
-  type SSRDevServerEvent,
   type SSRDevUpstream,
   type SSRDevUpstreams,
   SSR_DEV__CLIENT_PATH,
@@ -33,6 +33,16 @@ import {
   SSR_DEV__UPSTREAMS_FILENAME_ENV,
   createSSRDevClientTag,
 } from './ssr-dev-protocol.mjs';
+import {
+  type FailedStart,
+  type SSRDevState,
+  buildKeyToStart,
+  decideAfterCrash,
+  describeServer,
+  describeStartRetry,
+  isStartedProcessCurrent,
+  parseInspectAddress,
+} from './ssr-dev-state.mjs';
 import { UpstreamBuilds } from './upstream-builds.mjs';
 import {
   type WebpackBuildResult,
@@ -42,16 +52,6 @@ import {
 // NOTE: past this, a waiting request is served by whatever runs (or answered
 // 503): a build that long is likely stuck
 const REQUEST_HOLD__TIMEOUT_MS = 30_000;
-
-// NOTE: a render process that exits sooner than this after it started is not
-// started again for the same build: it would likely exit again, in a loop (an
-// error as the app starts, an unhandled rejection). The next build starts one.
-const CRASH__MIN_UPTIME_MS = 10_000;
-
-const DEFAULT_INSPECT_ADDRESS: SSRDevInspectAddress = {
-  host: '127.0.0.1',
-  port: 9229,
-};
 
 const LOG_PREFIX = '[mainset cli][ssr-dev-server]';
 
@@ -72,57 +72,6 @@ interface StartSSRDevServerOptions {
    * inspector at `[host:]port` (`true`: 127.0.0.1:9229), as `node --inspect`.
    */
   inspect?: boolean | string;
-}
-
-// `node --inspect`'s forms: `port`, `host:port`, `[ipv6]:port`.
-function parseInspectAddress(value: string): SSRDevInspectAddress {
-  const separatorIndex = value.lastIndexOf(':');
-  const host =
-    separatorIndex === -1
-      ? DEFAULT_INSPECT_ADDRESS.host
-      : value.slice(0, separatorIndex).replace(/^\[(.*)\]$/u, '$1');
-  const portText = value.slice(separatorIndex + 1);
-  const port = Number(portText);
-
-  if (!host || !/^\d+$/u.test(portText) || port < 1 || port > 65_535) {
-    throw new Error(
-      `--inspect expects [host:]port, e.g. 9229 or 0.0.0.0:9229: got "${value}"`,
-    );
-  }
-
-  return { host, port };
-}
-
-/** Lets requests through once it's open; until then they wait (at most {timeoutMs}). */
-class RequestGate {
-  private isOpen = false;
-  private readonly waiting = new Set<() => void>();
-
-  setOpen(isOpen: boolean) {
-    this.isOpen = isOpen;
-
-    if (isOpen) {
-      this.waiting.forEach((release) => release());
-    }
-  }
-
-  wait(timeoutMs: number): Promise<void> {
-    if (this.isOpen) {
-      return Promise.resolve();
-    }
-
-    return new Promise((resolve) => {
-      const release = () => {
-        clearTimeout(timeout);
-        this.waiting.delete(release);
-        resolve();
-      };
-
-      const timeout = setTimeout(release, timeoutMs);
-
-      this.waiting.add(release);
-    });
-  }
 }
 
 const escapeHtml = (text: string) =>
@@ -157,7 +106,6 @@ function readAppName(): string {
 
 class SSRDevServer {
   private readonly options: StartSSRDevServerOptions;
-  private readonly inspectAddress: SSRDevInspectAddress | null;
   private readonly upstreamsPath: string;
   private ownBuild: SSRDevBuildEvent = { phase: 'building' };
   private readonly upstreams = new UpstreamBuilds(() => this.update());
@@ -165,11 +113,9 @@ class SSRDevServer {
   // NOTE: the builds a render process is for: this app's and every upstream's
   private activeBuildKey: string | null = null;
   private startingBuildKey: string | null = null;
-  // NOTE: a build its render process failed with (exited as it started, or
-  // soon after): not started again until another build
-  private failedStart: { buildKey: string; message: string } | null = null;
-  // NOTE: the render process whose inspector is open (or about to be)
-  private inspectorHolder: RenderProcess | null = null;
+  // NOTE: exited as it started, or soon after: see {decideAfterCrash}
+  private failedStart: FailedStart | null = null;
+  private readonly inspector: InspectorHandover<RenderProcess> | null;
   private readonly events = new DevEvents();
   private readonly gate = new RequestGate();
   private readonly server = http.createServer((req, res) => {
@@ -196,11 +142,14 @@ class SSRDevServer {
   constructor(options: StartSSRDevServerOptions) {
     this.options = options;
 
-    if (typeof options.inspect === 'string') {
-      this.inspectAddress = parseInspectAddress(options.inspect);
-    } else {
-      this.inspectAddress = options.inspect ? DEFAULT_INSPECT_ADDRESS : null;
-    }
+    const inspectAddress = parseInspectAddress(options.inspect);
+
+    this.inspector =
+      inspectAddress &&
+      new InspectorHandover(
+        inspectAddress,
+        (renderProcess) => this.active === renderProcess,
+      );
 
     this.upstreamsPath = path.join(
       path.dirname(options.ssrServerConfigPath),
@@ -229,7 +178,7 @@ class SSRDevServer {
     fs.rmSync(this.upstreamsPath, { force: true });
     process.env[SSR_DEV__UPSTREAMS_FILENAME_ENV] = SSR_DEV__UPSTREAMS_FILENAME;
 
-    if (hasDroppedInspectorFlags && !this.inspectAddress) {
+    if (hasDroppedInspectorFlags && !this.inspector) {
       console.log(
         consoleColorize(
           'BRIGHT_YELLOW',
@@ -276,43 +225,24 @@ class SSRDevServer {
     }
   }
 
-  // NOTE: what a render process would be started for now; `null` while this
-  // app's build isn't done (a failed build keeps the running one), or while an
-  // upstream rebuilds or is likely starting (an app may load it as it
-  // starts). One that stays unreachable is waited for a while only (see
-  // upstream-builds.mts): the app starts without it, and again once it has
-  // built. Two apps that follow each other wait that long, never for good.
-  private currentBuildKey(): string | null {
-    const upstreams = this.upstreams.list();
-
-    if (
-      this.ownBuild.phase !== 'built' ||
-      upstreams.some(
-        ({ phase }) => phase === 'building' || phase === 'connecting',
-      )
-    ) {
-      return null;
-    }
-
-    return [
-      this.ownBuild.hash,
-      ...upstreams.map(({ builtHash }) => builtHash ?? 'none'),
-    ].join('+');
+  // NOTE: everything the decisions of ssr-dev-state.mts depend on
+  private get state(): SSRDevState {
+    return {
+      ownBuild: this.ownBuild,
+      upstreams: this.upstreams.list(),
+      activeGeneration: this.active?.generation ?? null,
+      activeBuildKey: this.activeBuildKey,
+      startingBuildKey: this.startingBuildKey,
+      failedStart: this.failedStart,
+    };
   }
 
   // ========== Render processes ==========
 
   private startRenderProcessIfNeeded() {
-    const buildKey = this.currentBuildKey();
+    const buildKey = buildKeyToStart(this.state);
 
-    if (
-      !buildKey ||
-      // NOTE: one start at a time; once it settles, the latest build is
-      // compared again
-      this.startingBuildKey !== null ||
-      buildKey === this.activeBuildKey ||
-      buildKey === this.failedStart?.buildKey
-    ) {
+    if (!buildKey) {
       return;
     }
 
@@ -328,9 +258,7 @@ class SSRDevServer {
 
         // NOTE: a newer build finished while it started: skip it, unless
         // nothing else serves
-        const latestBuildKey = this.currentBuildKey();
-
-        if (this.active && latestBuildKey && latestBuildKey !== buildKey) {
+        if (!isStartedProcessCurrent(this.state, buildKey)) {
           renderProcess.retire();
           this.update();
 
@@ -345,7 +273,7 @@ class SSRDevServer {
           this.handleCrash(renderProcess, buildKey, reason),
         );
         previous?.retire();
-        this.handOverInspector(renderProcess);
+        this.inspector?.handOver(renderProcess);
 
         this.listen(renderProcess.listenPort);
         this.update();
@@ -356,19 +284,6 @@ class SSRDevServer {
         this.update();
       },
     );
-  }
-
-  // NOTE: why a render process failed may be an upstream it loads as it
-  // starts, and no build of it yet: it starts again once there is one
-  private describeStartRetry(): string {
-    const unbuilt = this.upstreams
-      .list()
-      .filter(({ builtHash }) => builtHash === null)
-      .map(({ name }) => `"${name}"`);
-
-    return unbuilt.length
-      ? `It starts again with the next build, or once ${unbuilt.join(', ')} has built (its dev server isn't reachable yet).`
-      : 'It starts again with the next build.';
   }
 
   private handleCrash(
@@ -385,7 +300,7 @@ class SSRDevServer {
 
     const uptimeSeconds = Math.round(renderProcess.uptimeMs / 1000);
 
-    if (renderProcess.uptimeMs < CRASH__MIN_UPTIME_MS) {
+    if (decideAfterCrash(renderProcess.uptimeMs) === 'fail') {
       this.failStart(
         buildKey,
         `The SSR server exited (${reason}) ${uptimeSeconds}s after it started.`,
@@ -403,7 +318,7 @@ class SSRDevServer {
   }
 
   private failStart(buildKey: string, reason: string) {
-    const retry = this.describeStartRetry();
+    const retry = describeStartRetry(this.upstreams.list());
 
     this.failedStart = {
       buildKey,
@@ -416,27 +331,6 @@ class SSRDevServer {
     );
   }
 
-  // NOTE: the inspector's port is held by one render process at a time: the
-  // new one opens it once the previous holder has exited (a retired process
-  // may finish its requests first). Debuggers reattach to the same port.
-  private handOverInspector(renderProcess: RenderProcess) {
-    const { inspectAddress } = this;
-
-    if (!inspectAddress) {
-      return;
-    }
-
-    const holderExited = this.inspectorHolder?.exited ?? Promise.resolve();
-
-    holderExited.then(() => {
-      // NOTE: a newer one took over meanwhile: it opens the inspector instead
-      if (this.active === renderProcess) {
-        this.inspectorHolder = renderProcess;
-        renderProcess.openInspector(inspectAddress);
-      }
-    });
-  }
-
   // ========== State ==========
 
   // NOTE: called on every change: publishes the build, starts a render process
@@ -446,62 +340,10 @@ class SSRDevServer {
     this.events.publish('build', this.ownBuild);
     this.startRenderProcessIfNeeded();
 
-    const serverEvent = this.describeServer();
+    const serverEvent = describeServer(this.state);
 
     this.events.publish('server', serverEvent);
     this.gate.setOpen(serverEvent.phase !== 'building');
-  }
-
-  private describeServer(): SSRDevServerEvent {
-    const generation = this.active?.generation ?? null;
-    const upstreams = this.upstreams.list();
-
-    if (this.ownBuild.phase === 'failed') {
-      return { phase: 'failed', generation, message: this.ownBuild.message };
-    }
-
-    const isBuilding =
-      this.ownBuild.phase === 'building' ||
-      // NOTE: an upstream that rebuilds, or whose dev server is likely
-      // starting (see upstream-builds.mts)
-      upstreams.some(
-        ({ phase }) => phase === 'building' || phase === 'connecting',
-      ) ||
-      this.startingBuildKey !== null ||
-      // NOTE: nothing serves, and nothing failed: one is about to start
-      (!this.active && this.failedStart === null);
-
-    if (isBuilding) {
-      return { phase: 'building', generation };
-    }
-
-    if (this.failedStart !== null) {
-      return { phase: 'failed', generation, message: this.failedStart.message };
-    }
-
-    const failedUpstream = upstreams.find(({ phase }) => phase === 'failed');
-
-    if (failedUpstream) {
-      return {
-        phase: 'failed',
-        generation,
-        message: `"${failedUpstream.name}" failed to build (its previous build is still used): ${failedUpstream.message ?? 'see its terminal'}`,
-      };
-    }
-
-    const unavailableUpstream = upstreams.find(
-      ({ phase }) => phase === 'unavailable',
-    );
-
-    if (unavailableUpstream) {
-      return {
-        phase: 'failed',
-        generation,
-        message: `The dev server of "${unavailableUpstream.name}" is not reachable: what this app loads from it fails until it runs.`,
-      };
-    }
-
-    return { phase: 'ready', generation };
   }
 
   // ========== HTTP ==========
@@ -577,7 +419,7 @@ class SSRDevServer {
     const { active } = this;
 
     if (!active) {
-      const server = this.describeServer();
+      const server = describeServer(this.state);
 
       sendStatusPage(
         res,

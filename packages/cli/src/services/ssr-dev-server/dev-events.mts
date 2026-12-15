@@ -135,4 +135,4 @@ function sendDevClientScript(res: ServerResponse) {
   res.end(DEV_CLIENT_SCRIPT);
 }
 
-export { DevEvents, sendDevClientScript };
+export { DEV_CLIENT_SCRIPT, DevEvents, sendDevClientScript };

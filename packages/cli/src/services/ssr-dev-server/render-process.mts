@@ -21,7 +21,7 @@ import {
 
 // NOTE: how long a replaced process may finish the requests it holds (a slow
 // render, a proxied WebSocket) before it is stopped anyway
-const RETIRE__GRACE_PERIOD_MS = 10_000;
+const DEFAULT_RETIRE_GRACE_PERIOD_MS = 10_000;
 
 // NOTE: stopped with this process however it exits. A render process also
 // exits by itself when the IPC channel closes (see ssr-dev-render.mts), which
@@ -231,8 +231,8 @@ class RenderProcess {
     });
   }
 
-  /** Replaced by a newer build: stops once its requests are done. */
-  retire() {
+  /** Replaced by a newer build: stops once its requests are done (or after {gracePeriodMs}). */
+  retire(gracePeriodMs = DEFAULT_RETIRE_GRACE_PERIOD_MS) {
     this.isRetired = true;
 
     if (this.inFlightCount === 0) {
@@ -241,7 +241,7 @@ class RenderProcess {
       return;
     }
 
-    setTimeout(() => this.stop(), RETIRE__GRACE_PERIOD_MS).unref();
+    setTimeout(() => this.stop(), gracePeriodMs).unref();
   }
 
   private stop() {
@@ -251,4 +251,4 @@ class RenderProcess {
   }
 }
 
-export { hasDroppedInspectorFlags, RenderProcess };
+export { hasDroppedInspectorFlags, RenderProcess, withoutInspectorFlags };

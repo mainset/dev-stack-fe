@@ -15,7 +15,7 @@ import {
 } from './ssr-dev-protocol.mjs';
 
 type UpstreamPhase =
-  /** Not connected, for less than {CONNECT__WAIT_MS}: likely starting. */
+  /** Not connected, for less than {connectWaitMs}: likely starting. */
   | 'connecting'
   /** Not connected for longer: not started, or stopped. Still retried. */
   | 'unavailable'
@@ -33,13 +33,24 @@ interface UpstreamBuild {
   readonly message?: string;
 }
 
-const RECONNECT__INITIAL_DELAY_MS = 500;
-const RECONNECT__MAX_DELAY_MS = 5_000;
+interface UpstreamTiming {
+  reconnectInitialDelayMs: number;
+  reconnectMaxDelayMs: number;
+  /**
+   * How long an upstream that isn't reachable is waited for: its dev server
+   * opens its port only after its first build, which apps started together
+   * (`pnpm --parallel dev`) wait for here.
+   */
+  connectWaitMs: number;
+}
+
+const DEFAULT_TIMING: UpstreamTiming = {
+  reconnectInitialDelayMs: 500,
+  reconnectMaxDelayMs: 5_000,
+  connectWaitMs: 30_000,
+};
+
 const PROBE__TIMEOUT_MS = 2_000;
-// NOTE: how long an upstream that isn't reachable is waited for: its dev
-// server opens its port only after its first build, which apps started
-// together (`pnpm --parallel dev`) wait for here
-const CONNECT__WAIT_MS = 30_000;
 // NOTE: never changes: a static upstream never asks for a reload
 const STATIC_UPSTREAM_HASH = 'static';
 
@@ -116,10 +127,16 @@ class FollowedUpstream implements UpstreamBuild {
   private readonly eventsUrl: string;
   private readonly abortController = new AbortController();
   private readonly onChange: () => void;
+  private readonly timing: UpstreamTiming;
   private connectWaitTimeout: NodeJS.Timeout | null = null;
 
-  constructor({ name, url }: SSRDevUpstream, onChange: () => void) {
+  constructor(
+    { name, url }: SSRDevUpstream,
+    onChange: () => void,
+    timing: UpstreamTiming,
+  ) {
     this.name = name;
+    this.timing = timing;
     this.url = url;
     this.eventsUrl = new URL(SSR_DEV__EVENTS_PATH, url).href;
     this.onChange = onChange;
@@ -140,7 +157,7 @@ class FollowedUpstream implements UpstreamBuild {
 
   private async follow() {
     const { signal } = this.abortController;
-    let reconnectDelay = RECONNECT__INITIAL_DELAY_MS;
+    let reconnectDelay = this.timing.reconnectInitialDelayMs;
     let hasReportedWaiting = false;
 
     while (!signal.aborted) {
@@ -171,7 +188,7 @@ class FollowedUpstream implements UpstreamBuild {
           throw new Error(`no build events at ${this.eventsUrl}`);
         }
 
-        reconnectDelay = RECONNECT__INITIAL_DELAY_MS;
+        reconnectDelay = this.timing.reconnectInitialDelayMs;
         hasReportedWaiting = false;
         this.stopWaitingForConnection();
 
@@ -204,7 +221,10 @@ class FollowedUpstream implements UpstreamBuild {
 
       // eslint-disable-next-line no-await-in-loop
       await sleep(reconnectDelay, signal);
-      reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT__MAX_DELAY_MS);
+      reconnectDelay = Math.min(
+        reconnectDelay * 2,
+        this.timing.reconnectMaxDelayMs,
+      );
     }
   }
 
@@ -219,7 +239,7 @@ class FollowedUpstream implements UpstreamBuild {
   }
 
   // NOTE: not connected: waited for a while, then no longer (see
-  // {CONNECT__WAIT_MS}). Kept as is while it already waits, or no longer does.
+  // {connectWaitMs}). Kept as is while it already waits, or no longer does.
   private waitForConnection() {
     if (this.connectWaitTimeout || this.phase === 'unavailable') {
       return;
@@ -232,7 +252,7 @@ class FollowedUpstream implements UpstreamBuild {
         `[mainset cli][ssr-dev-server] The dev server of "${this.name}" (${new URL(this.url).origin}) is not reachable: starting without it, and again once it has built.`,
       );
       this.setPhase('unavailable');
-    }, CONNECT__WAIT_MS);
+    }, this.timing.connectWaitMs);
   }
 
   private stopWaitingForConnection() {
@@ -265,9 +285,11 @@ class FollowedUpstream implements UpstreamBuild {
 class UpstreamBuilds {
   private readonly followedByUrl = new Map<string, FollowedUpstream>();
   private readonly onChange: () => void;
+  private readonly timing: UpstreamTiming;
 
-  constructor(onChange: () => void) {
+  constructor(onChange: () => void, timing: Partial<UpstreamTiming> = {}) {
     this.onChange = onChange;
+    this.timing = { ...DEFAULT_TIMING, ...timing };
   }
 
   /** Follows exactly {upstreams}: new ones start, ones no longer named stop. */
@@ -287,7 +309,7 @@ class UpstreamBuilds {
       if (!this.followedByUrl.has(upstream.url)) {
         this.followedByUrl.set(
           upstream.url,
-          new FollowedUpstream(upstream, this.onChange),
+          new FollowedUpstream(upstream, this.onChange, this.timing),
         );
         hasChanged = true;
       }
@@ -303,4 +325,5 @@ class UpstreamBuilds {
   }
 }
 
-export { UpstreamBuilds };
+export { readServerSentEvents, UpstreamBuilds };
+export type { UpstreamBuild, UpstreamPhase, UpstreamTiming };

@@ -36,7 +36,9 @@
     "build:type": "node ./node_modules/@mainset/dev-stack-fe/node_modules/typescript/bin/tsc --project ./tsconfig.build-type.json",
     "build": "npm run purge:dist && npm run build:source && npm run build:type",
     "dev": "cross-env NODE_ENV=development npm run build && node ./dist/esm/mainset-cli.mjs source-code --exec watch",
-    "purge:dist": "rm -rf ./dist"
+    "purge:dist": "rm -rf ./dist",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:e2e": "node --test \"test/e2e/*.e2e.mjs\""
   },
   "dependencies": {
     "@dotenvx/dotenvx": "^2.17.1",
