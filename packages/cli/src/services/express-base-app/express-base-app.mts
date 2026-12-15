@@ -1,7 +1,7 @@
 import express, { Express } from 'express';
 import type { Options } from 'http-proxy-middleware';
 import { createProxyMiddleware } from 'http-proxy-middleware';
-import type { AddressInfo } from 'net';
+import type { AddressInfo, ListenOptions } from 'net';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
@@ -203,10 +203,9 @@ class ExpressBaseApp {
       );
     };
 
-    const server =
-      hostname === undefined
-        ? this.app.listen(port, handleListening)
-        : this.app.listen(port, hostname, handleListening);
+    // NOTE: typed here: Express takes the options object as {handle: any}
+    const listenOptions: ListenOptions = { port, host: hostname };
+    const server = this.app.listen(listenOptions, handleListening);
   }
 }
 
