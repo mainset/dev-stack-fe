@@ -34,6 +34,10 @@ function registerWebAppCommand(program: Command) {
       'Serve mode: ssr or csr (default: ssr)',
       'ssr',
     )
+    .option(
+      '--inspect [address]',
+      'Serve, SSR mode: debug the SSR render code at [host:]port, as node --inspect (default: 127.0.0.1:9229)',
+    )
     .action((options) => {
       // !IMPORTANT: Load environment variables from .env file ONLY when we are compiling Web Applications
       // as it logs {missing .env file} console error during {source-code} / {node-sourcer} compilation
@@ -155,6 +159,7 @@ function registerWebAppCommand(program: Command) {
                   webpackConfigPath: webpackSSRConfigPath,
                   ssrServerEntryPath,
                   ssrServerConfigPath: ssrServerConfigCompiledPath,
+                  inspect: options.inspect,
                 }),
               )
               .catch((error) => {

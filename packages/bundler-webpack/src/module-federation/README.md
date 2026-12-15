@@ -290,7 +290,9 @@ server (`ms-cli web-app --exec serve`), this plugin writes `ssr-server.dev-upstr
 the compiled SSR config: each remote's name and `ssrServerEntry`. The dev server then follows those
 dev servers' builds:
 
-- it starts the host's server once every remote has built (no script needs to wait for them);
+- it starts the host's server once every remote has built (no script needs to wait for them). A
+  remote whose dev server isn't reachable is waited for 30 seconds only: the host then starts
+  without it, and again once it has built;
 - while a remote rebuilds, page requests wait;
 - once it has rebuilt, the host's server starts again in a new process, which loads the remote's
   new code, and open pages reload.

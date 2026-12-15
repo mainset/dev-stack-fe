@@ -85,12 +85,37 @@ const isSSRDevRenderListeningMessage = (
   typeof (message as SSRDevRenderListeningMessage).port === 'number' &&
   typeof (message as SSRDevRenderListeningMessage).listenPort === 'number';
 
+/** Where a render process opens the inspector (`--inspect` of the dev server). */
+interface SSRDevInspectAddress {
+  host: string;
+  port: number;
+}
+
+/**
+ * Dev server → render process, over the IPC channel: open the inspector. Sent
+ * to the render process that serves, once the one before it (which held the
+ * port) has exited.
+ */
+interface SSRDevRenderInspectMessage extends SSRDevInspectAddress {
+  type: 'inspect';
+}
+
+const isSSRDevRenderInspectMessage = (
+  message: unknown,
+): message is SSRDevRenderInspectMessage =>
+  typeof message === 'object' &&
+  message !== null &&
+  (message as SSRDevRenderInspectMessage).type === 'inspect' &&
+  typeof (message as SSRDevRenderInspectMessage).host === 'string' &&
+  typeof (message as SSRDevRenderInspectMessage).port === 'number';
+
 /** The tag that loads the reload script into a page rendered by {generation}. */
 const createSSRDevClientTag = (generation: string) =>
   `<script src="${SSR_DEV__CLIENT_PATH}" data-generation="${generation}" defer></script>`;
 
 export {
   createSSRDevClientTag,
+  isSSRDevRenderInspectMessage,
   isSSRDevRenderListeningMessage,
   SSR_DEV__CLIENT_PATH,
   SSR_DEV__EVENTS_PATH,
@@ -100,6 +125,8 @@ export {
 };
 export type {
   SSRDevBuildEvent,
+  SSRDevInspectAddress,
+  SSRDevRenderInspectMessage,
   SSRDevRenderListeningMessage,
   SSRDevServerEvent,
   SSRDevUpstream,

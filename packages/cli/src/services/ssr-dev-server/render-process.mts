@@ -13,6 +13,8 @@
 import { type ChildProcess, fork } from 'child_process';
 
 import {
+  type SSRDevInspectAddress,
+  type SSRDevRenderInspectMessage,
   SSR_DEV__GENERATION_ENV,
   isSSRDevRenderListeningMessage,
 } from './ssr-dev-protocol.mjs';
@@ -29,6 +31,58 @@ const runningChildren = new Set<ChildProcess>();
 process.on('exit', () => {
   runningChildren.forEach((child) => child.kill());
 });
+
+// NOTE: a child inherits this process's inspector flags (its execArgv and
+// NODE_OPTIONS), and would try to take the port this process holds, or the
+// previous render process does. It runs without them: the dev server opens a
+// render process's inspector itself ({openInspector}).
+const INSPECTOR_FLAG =
+  /^--(?:inspect|inspect-brk|inspect-wait|inspect-port|debug-port)(?:=|$)/u;
+// NOTE: the ones whose value may follow as the next argument
+const INSPECTOR_FLAG_WITH_VALUE = /^--(?:inspect-port|debug-port)$/u;
+
+function withoutInspectorFlags(args: string[]): string[] {
+  let skipsValue = false;
+
+  return args.filter((arg) => {
+    if (skipsValue) {
+      skipsValue = false;
+
+      return false;
+    }
+
+    skipsValue = INSPECTOR_FLAG_WITH_VALUE.test(arg);
+
+    return !INSPECTOR_FLAG.test(arg);
+  });
+}
+
+const splitNodeOptions = (nodeOptions: string | undefined) =>
+  nodeOptions?.trim().split(/\s+/u).filter(Boolean) ?? [];
+
+const childExecArgv = withoutInspectorFlags(process.execArgv);
+const childNodeOptions = splitNodeOptions(process.env.NODE_OPTIONS);
+const childNodeOptionsWithoutInspector =
+  withoutInspectorFlags(childNodeOptions);
+
+/** Whether this process runs with inspector flags its render processes drop. */
+const hasDroppedInspectorFlags =
+  childExecArgv.length !== process.execArgv.length ||
+  childNodeOptionsWithoutInspector.length !== childNodeOptions.length;
+
+function createChildEnv(generation: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    [SSR_DEV__GENERATION_ENV]: generation,
+  };
+
+  // NOTE: rewritten only when it has an inspector flag: as is otherwise
+  if (childNodeOptionsWithoutInspector.length !== childNodeOptions.length) {
+    env.NODE_OPTIONS = childNodeOptionsWithoutInspector.join(' ');
+  }
+
+  return env;
+}
 
 let generationCount = 0;
 
@@ -52,19 +106,29 @@ class RenderProcess {
   readonly target: string;
   /** The port the app's config asks for. */
   readonly listenPort: number;
+  /** Settles once the process has exited, however it exits. */
+  readonly exited: Promise<void>;
   private readonly child: ChildProcess;
+  private readonly readyAt = Date.now();
   private inFlightCount = 0;
   private isRetired = false;
 
   private constructor(
     child: ChildProcess,
     generation: string,
+    exited: Promise<void>,
     { port, listenPort }: { port: number; listenPort: number },
   ) {
     this.child = child;
     this.generation = generation;
+    this.exited = exited;
     this.target = `http://127.0.0.1:${port}`;
     this.listenPort = listenPort;
+  }
+
+  /** How long it has accepted requests. */
+  get uptimeMs() {
+    return Date.now() - this.readyAt;
   }
 
   /** Resolves once it accepts requests; rejects if it exits before that. */
@@ -78,13 +142,20 @@ class RenderProcess {
       ssrServerEntryPath,
       ['--ssrServerConfig', ssrServerConfigPath],
       {
-        env: { ...process.env, [SSR_DEV__GENERATION_ENV]: generation },
+        env: createChildEnv(generation),
+        execArgv: childExecArgv,
         stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
       },
     );
 
     runningChildren.add(child);
-    child.once('exit', () => runningChildren.delete(child));
+
+    const exited = new Promise<void>((resolve) => {
+      child.once('exit', () => {
+        runningChildren.delete(child);
+        resolve();
+      });
+    });
 
     return new Promise((resolve, reject) => {
       const handleMessage = (message: unknown) => {
@@ -93,7 +164,7 @@ class RenderProcess {
         }
 
         cleanUp();
-        resolve(new RenderProcess(child, generation, message));
+        resolve(new RenderProcess(child, generation, exited, message));
       };
 
       const handleExit = (
@@ -103,7 +174,7 @@ class RenderProcess {
         cleanUp();
         reject(
           new Error(
-            `the SSR server exited before it was ready (${signal ?? `code ${code}`})`,
+            `The SSR server exited before it was ready (${signal ?? `code ${code}`})`,
           ),
         );
       };
@@ -127,12 +198,24 @@ class RenderProcess {
   }
 
   /** Calls {listener} if it exits while still serving: it crashed. */
-  onCrash(listener: (code: number | null) => void) {
-    this.child.once('exit', (code) => {
+  onCrash(listener: (reason: string) => void) {
+    this.child.once('exit', (code, signal) => {
       if (!this.isRetired) {
-        listener(code);
+        listener(signal ?? `code ${code}`);
       }
     });
+  }
+
+  /** Opens its inspector at {address}: the port must be free by now. */
+  openInspector(address: SSRDevInspectAddress) {
+    if (this.child.connected) {
+      const message: SSRDevRenderInspectMessage = {
+        type: 'inspect',
+        ...address,
+      };
+
+      this.child.send(message);
+    }
   }
 
   /** Counts a request (or a WebSocket) it serves until {stream} closes. */
@@ -168,4 +251,4 @@ class RenderProcess {
   }
 }
 
-export { RenderProcess };
+export { hasDroppedInspectorFlags, RenderProcess };

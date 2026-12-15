@@ -64,13 +64,26 @@ class DevEvents {
 // ({createSSRDevClientTag}); once the server serves another, the page is
 // stale and reloads. A failed build is reported in the console: the page
 // keeps working on the previous build meanwhile.
+//
+// Only a visible page keeps the event stream open: over HTTP/1.1 a browser
+// opens at most 6 connections to one host, and every open stream holds one,
+// so a few background tabs would stall every other request to the dev
+// server. A page shown again reconnects, gets the latest event at once, and
+// reloads if it is stale.
 const DEV_CLIENT_SCRIPT = `(function () {
   var script = document.currentScript;
   var pageGeneration = script ? script.getAttribute('data-generation') : null;
   var reportedMessage = null;
-  var events = new EventSource(${JSON.stringify(SSR_DEV__EVENTS_PATH)});
+  var events = null;
 
-  events.addEventListener('server', function (event) {
+  function disconnect() {
+    if (events) {
+      events.close();
+      events = null;
+    }
+  }
+
+  function handleServerEvent(event) {
     var server = JSON.parse(event.data);
 
     if (server.phase === 'building') {
@@ -78,7 +91,7 @@ const DEV_CLIENT_SCRIPT = `(function () {
     }
 
     if (server.generation && server.generation !== pageGeneration) {
-      events.close();
+      disconnect();
       window.location.reload();
       return;
     }
@@ -88,7 +101,29 @@ const DEV_CLIENT_SCRIPT = `(function () {
     }
 
     reportedMessage = server.phase === 'failed' ? server.message : null;
+  }
+
+  function connect() {
+    if (events || document.visibilityState === 'hidden') {
+      return;
+    }
+
+    events = new EventSource(${JSON.stringify(SSR_DEV__EVENTS_PATH)});
+    events.addEventListener('server', handleServerEvent);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      disconnect();
+    } else {
+      connect();
+    }
   });
+  // NOTE: a page restored from the back/forward cache lost its stream
+  window.addEventListener('pagehide', disconnect);
+  window.addEventListener('pageshow', connect);
+
+  connect();
 })();
 `;
 

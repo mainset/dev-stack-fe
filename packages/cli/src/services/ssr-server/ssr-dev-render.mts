@@ -9,6 +9,7 @@ import {
   type SSRDevRenderListeningMessage,
   SSR_DEV__GENERATION_ENV,
   createSSRDevClientTag,
+  isSSRDevRenderInspectMessage,
 } from '../ssr-dev-server/ssr-dev-protocol.mjs';
 
 interface SSRDevRender {
@@ -31,6 +32,20 @@ function createSSRDevRender(generation: string): SSRDevRender {
   // NOTE: the IPC channel closes when the dev server exits, however it exits
   // (even killed outright): a render process never outlives it
   process.on('disconnect', () => process.exit(0));
+
+  // NOTE: `ms-cli web-app --exec serve --inspect`: the dev server asks once
+  // this process serves and the port is free. A port still taken is reported
+  // by Node itself and leaves the process running without the inspector.
+  // Imported then only: a Node built without the inspector throws on import.
+  process.on('message', (message) => {
+    if (isSSRDevRenderInspectMessage(message)) {
+      import('inspector').then(({ default: inspector }) => {
+        if (!inspector.url()) {
+          inspector.open(message.port, message.host);
+        }
+      });
+    }
+  });
 
   return {
     listenOptions: { port: 0, hostname: '127.0.0.1' },

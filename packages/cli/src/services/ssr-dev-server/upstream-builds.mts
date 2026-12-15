@@ -1,8 +1,10 @@
 // Follows the builds of the dev servers this server's code loads at runtime
 // (its "upstreams": a Module Federation host's remotes), through their
-// `build` events. The dev server waits for them before starting a render
-// process, holds requests while one rebuilds, and starts a new render process
-// once one has rebuilt.
+// `build` events. The dev server holds requests, and the start of a render
+// process, while one rebuilds or its dev server is likely starting, and starts
+// a new render process once one has rebuilt. One that stays unreachable is
+// waited for a while only: an app runs even while an upstream is down, and
+// two apps that follow each other never wait for each other for good.
 //
 // NOTE: only the direct upstreams: a remote's own remotes are not followed.
 // They are loaded again whenever this server or the remote reloads.
@@ -13,8 +15,10 @@ import {
 } from './ssr-dev-protocol.mjs';
 
 type UpstreamPhase =
-  /** Not connected: not started yet, or restarting. */
+  /** Not connected, for less than {CONNECT__WAIT_MS}: likely starting. */
   | 'connecting'
+  /** Not connected for longer: not started, or stopped. Still retried. */
+  | 'unavailable'
   | 'building'
   | 'built'
   | 'failed'
@@ -32,6 +36,10 @@ interface UpstreamBuild {
 const RECONNECT__INITIAL_DELAY_MS = 500;
 const RECONNECT__MAX_DELAY_MS = 5_000;
 const PROBE__TIMEOUT_MS = 2_000;
+// NOTE: how long an upstream that isn't reachable is waited for: its dev
+// server opens its port only after its first build, which apps started
+// together (`pnpm --parallel dev`) wait for here
+const CONNECT__WAIT_MS = 30_000;
 // NOTE: never changes: a static upstream never asks for a reload
 const STATIC_UPSTREAM_HASH = 'static';
 
@@ -108,6 +116,7 @@ class FollowedUpstream implements UpstreamBuild {
   private readonly eventsUrl: string;
   private readonly abortController = new AbortController();
   private readonly onChange: () => void;
+  private connectWaitTimeout: NodeJS.Timeout | null = null;
 
   constructor({ name, url }: SSRDevUpstream, onChange: () => void) {
     this.name = name;
@@ -115,6 +124,7 @@ class FollowedUpstream implements UpstreamBuild {
     this.eventsUrl = new URL(SSR_DEV__EVENTS_PATH, url).href;
     this.onChange = onChange;
 
+    this.waitForConnection();
     this.follow().catch((error: unknown) => {
       console.error(
         `[mainset cli][ssr-dev-server] Stopped following "${name}":`,
@@ -125,6 +135,7 @@ class FollowedUpstream implements UpstreamBuild {
 
   stop() {
     this.abortController.abort();
+    this.stopWaitingForConnection();
   }
 
   private async follow() {
@@ -162,6 +173,7 @@ class FollowedUpstream implements UpstreamBuild {
 
         reconnectDelay = RECONNECT__INITIAL_DELAY_MS;
         hasReportedWaiting = false;
+        this.stopWaitingForConnection();
 
         // eslint-disable-next-line no-await-in-loop
         for await (const { event, data } of readServerSentEvents(
@@ -188,7 +200,7 @@ class FollowedUpstream implements UpstreamBuild {
         hasReportedWaiting = true;
       }
 
-      this.setPhase('connecting');
+      this.waitForConnection();
 
       // eslint-disable-next-line no-await-in-loop
       await sleep(reconnectDelay, signal);
@@ -206,7 +218,32 @@ class FollowedUpstream implements UpstreamBuild {
     this.setPhase(buildEvent.phase, { force: buildEvent.phase === 'built' });
   }
 
+  // NOTE: not connected: waited for a while, then no longer (see
+  // {CONNECT__WAIT_MS}). Kept as is while it already waits, or no longer does.
+  private waitForConnection() {
+    if (this.connectWaitTimeout || this.phase === 'unavailable') {
+      return;
+    }
+
+    this.setPhase('connecting');
+    this.connectWaitTimeout = setTimeout(() => {
+      this.connectWaitTimeout = null;
+      console.log(
+        `[mainset cli][ssr-dev-server] The dev server of "${this.name}" (${new URL(this.url).origin}) is not reachable: starting without it, and again once it has built.`,
+      );
+      this.setPhase('unavailable');
+    }, CONNECT__WAIT_MS);
+  }
+
+  private stopWaitingForConnection() {
+    if (this.connectWaitTimeout) {
+      clearTimeout(this.connectWaitTimeout);
+      this.connectWaitTimeout = null;
+    }
+  }
+
   private becomeStatic() {
+    this.stopWaitingForConnection();
     console.log(
       `[mainset cli][ssr-dev-server] "${this.name}" (${new URL(this.url).origin}) is not a mainset dev server: this server won't reload when it changes.`,
     );
