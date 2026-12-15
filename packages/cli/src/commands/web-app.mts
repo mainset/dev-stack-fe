@@ -7,6 +7,7 @@ import {
   resolveHostPackageBinForCLICommandPath,
   runtimePathById,
 } from '../runtime/index.mjs';
+import { startSSRDevServer } from '../services/ssr-dev-server/index.mjs';
 import {
   consoleColorize,
   execImmediateCommand,
@@ -153,18 +154,14 @@ function registerWebAppCommand(program: Command) {
             // {node --watch}: there, nothing knew when a build was done).
             process.env.MS_CLI__WEBPACK_SERVE_MODE = 'ssr';
 
-            import('../services/ssr-dev-server/index.mjs')
-              .then(({ startSSRDevServer }) =>
-                startSSRDevServer({
-                  webpackConfigPath: webpackSSRConfigPath,
-                  ssrServerEntryPath,
-                  ssrServerConfigPath: ssrServerConfigCompiledPath,
-                  inspect: options.inspect,
-                }),
-              )
-              .catch((error) => {
-                initProcessCatchErrorLogger('web-app', error, 'serve');
-              });
+            startSSRDevServer({
+              webpackConfigPath: webpackSSRConfigPath,
+              ssrServerEntryPath,
+              ssrServerConfigPath: ssrServerConfigCompiledPath,
+              inspect: options.inspect,
+            }).catch((error) => {
+              initProcessCatchErrorLogger('web-app', error, 'serve');
+            });
           } else {
             // ========== [Serve] CSR mode ==========
             const webpackDevServerConfigPath = fs.existsSync(
