@@ -7,24 +7,20 @@ import type {
 
 import { ExpressBaseApp } from '../express-base-app/index.mjs';
 import global from './global.mjs';
+import { ssrDevRender } from './ssr-dev-render.mjs';
 import type { SSRRenderResult } from './ssr-server-config-loader.mjs';
-import {
-  getSSRServerConfig,
-  ssrServerConfig,
-} from './ssr-server-config-loader.mjs';
+import { ssrServerConfig } from './ssr-server-config-loader.mjs';
 
 // NOTE: {content-length} is left to express, which recomputes it for the body
 // actually sent; {set-cookie} is re-applied separately (see sendThrownResponse).
 const SKIPPED_THROWN_RESPONSE_HEADERS = ['content-length', 'set-cookie'];
 
-const {
-  renderSSRContentByPath: startupRenderSSRContentByPath,
-  ...customExpressConfig
-} = ssrServerConfig;
+const { renderSSRContentByPath, ...customExpressConfig } = ssrServerConfig;
 
 global.init();
 
-const { app, startListening } = new ExpressBaseApp(customExpressConfig);
+const expressBaseApp = new ExpressBaseApp(customExpressConfig);
+const { app } = expressBaseApp;
 
 // NOTE: in production the SSR server usually sits behind a reverse proxy that
 // ends TLS (e.g. Cloudflare → Caddy → here), so the connection this process
@@ -54,7 +50,13 @@ function sendSSRRenderResult(
     res.cookie(name, value, options);
   });
 
-  res.status(status).send(html);
+  res
+    .status(status)
+    .send(
+      ssrDevRender
+        ? ssrDevRender.injectClient(html, res.get('Content-Type'))
+        : html,
+    );
 }
 
 async function sendThrownResponse(
@@ -101,54 +103,60 @@ async function sendThrownResponse(
 }
 
 // Get all path which is not starts from api
-Object.keys(startupRenderSSRContentByPath).forEach((renderSSRContentPath) => {
-  app.get(
-    renderSSRContentPath,
-    async (req: ExpressRequest, res: ExpressResponse) => {
-      try {
-        // Construct the full URL for the incoming request
-        const fullUrl = `${req.protocol}://${req.get('host')}${req.url}`;
+Object.entries(renderSSRContentByPath).forEach(
+  ([renderSSRContentPath, renderSSRContent]) => {
+    app.get(
+      renderSSRContentPath,
+      async (req: ExpressRequest, res: ExpressResponse) => {
+        try {
+          // Construct the full URL for the incoming request
+          const fullUrl = `${req.protocol}://${req.get('host')}${req.url}`;
 
-        // NOTE: the render function is read through {getSSRServerConfig()} rather
-        // than from the map destructured at startup, because in {development} the
-        // compiled config is re-imported after every rebuild (see
-        // ssr-server-config-loader.mts). Routes stay registered from the startup
-        // map though, so fall back to it when a reload dropped or renamed this
-        // path — otherwise the handler would blow up with "renderSSRContent is
-        // not a function" and report a misleading {500}.
-        const { renderSSRContentByPath } = await getSSRServerConfig();
-        const renderSSRContent =
-          renderSSRContentByPath[renderSSRContentPath] ??
-          startupRenderSSRContentByPath[renderSSRContentPath];
+          const renderResult = await renderSSRContent({
+            reqUrl: req.url,
+            fullUrl,
+            // NOTE: the raw request headers, so a render can resolve things that
+            // are only knowable from the request itself — {Accept-Language} for
+            // picking a locale, {Cookie} for a persisted preference. Without
+            // this, an SSR render has no way to tell one visitor from another
+            // and has to fall back to a fixed default, which then has to be
+            // corrected client-side (a visible flash, and the wrong locale is
+            // what crawlers see).
+            reqHeaders: req.headers,
+          });
 
-        const renderResult = await renderSSRContent({
-          reqUrl: req.url,
-          fullUrl,
-          // NOTE: the raw request headers, so a render can resolve things that
-          // are only knowable from the request itself — {Accept-Language} for
-          // picking a locale, {Cookie} for a persisted preference. Without
-          // this, an SSR render has no way to tell one visitor from another
-          // and has to fall back to a fixed default, which then has to be
-          // corrected client-side (a visible flash, and the wrong locale is
-          // what crawlers see).
-          reqHeaders: req.headers,
-        });
+          sendSSRRenderResult(res, renderResult);
+        } catch (error) {
+          // NOTE: both react-router's {redirect()} and a route loader's
+          // {throw new Response(...)} surface here as a global fetch Response.
+          if (error instanceof Response) {
+            await sendThrownResponse(res, error);
 
-        sendSSRRenderResult(res, renderResult);
-      } catch (error) {
-        // NOTE: both react-router's {redirect()} and a route loader's
-        // {throw new Response(...)} surface here as a global fetch Response.
-        if (error instanceof Response) {
-          await sendThrownResponse(res, error);
+            return;
+          }
 
-          return;
+          console.error(error);
+          res
+            .status(500)
+            .send(
+              ssrDevRender
+                ? ssrDevRender.renderErrorPage(error)
+                : 'Internal Server Error',
+            );
         }
+      },
+    );
+  },
+);
 
-        console.error(error);
-        res.status(500).send('Internal Server Error');
-      }
-    },
-  );
-});
+if (ssrDevRender) {
+  const { listenOptions, reportListening } = ssrDevRender;
 
-startListening();
+  expressBaseApp.startListening({
+    ...listenOptions,
+    onListening: (address) =>
+      reportListening(address, expressBaseApp.listenPort),
+  });
+} else {
+  expressBaseApp.startListening();
+}

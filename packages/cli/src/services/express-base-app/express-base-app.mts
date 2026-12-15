@@ -1,6 +1,7 @@
 import express, { Express } from 'express';
 import type { Options } from 'http-proxy-middleware';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import type { AddressInfo, ListenOptions } from 'net';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
@@ -34,11 +35,20 @@ interface ExpressBaseAppConfig {
   proxyConfigByPath?: Record<string, Options>;
 }
 
+interface StartListeningOptions {
+  /** Instead of {listenPort}: e.g. `0`, any free port. */
+  port?: number;
+  /** Only this address, e.g. `127.0.0.1`. Default: every address. */
+  hostname?: string;
+  /** Instead of the "listening at" log line. */
+  onListening?: (address: AddressInfo) => void;
+}
+
 class ExpressBaseApp {
-  // ========== Private ==========
-  private readonly listenPort: ExpressBaseAppConfig['listenPort'];
   // ========== Public ==========
   readonly app: Express;
+  /** The port the app's config asks for. */
+  readonly listenPort: number;
 
   // ========== Constructor ==========
   constructor(customExpressConfig: Partial<ExpressBaseAppConfig> = {}) {
@@ -148,8 +158,12 @@ class ExpressBaseApp {
   }
 
   // ========== Public ==========
-  public startListening() {
-    this.app.listen(this.listenPort, async (error?: NodeJS.ErrnoException) => {
+  public startListening({
+    port = this.listenPort,
+    hostname,
+    onListening,
+  }: StartListeningOptions = {}) {
+    const handleListening = async (error?: NodeJS.ErrnoException) => {
       // NOTE: Express 5 hands {listen} errors to this same callback instead of
       // throwing them. Unchecked, a server that never bound its port (e.g. a
       // second dev server for the same app) still printed "listening at" below
@@ -159,7 +173,7 @@ class ExpressBaseApp {
         console.error(
           consoleColorize(
             'BRIGHT_RED',
-            `[mainset cli] Failed to listen on port ${this.listenPort}:`,
+            `[mainset cli] Failed to listen on port ${port}:`,
           ),
           error.code === 'EADDRINUSE'
             ? `the port is already in use — is another dev server for this app still running? (${error.message})`
@@ -167,6 +181,12 @@ class ExpressBaseApp {
         );
 
         process.exit(1);
+      }
+
+      if (onListening) {
+        onListening(server.address() as AddressInfo);
+
+        return;
       }
 
       // NOTE: a file URL, not a path — on Windows {import()} reads the drive
@@ -179,11 +199,15 @@ class ExpressBaseApp {
       console.log(
         `${
           packageJson?.default?.name || 'Web App'
-        } listening at http://localhost:${this.listenPort}`,
+        } listening at http://localhost:${port}`,
       );
-    });
+    };
+
+    // NOTE: typed here: Express takes the options object as {handle: any}
+    const listenOptions: ListenOptions = { port, host: hostname };
+    const server = this.app.listen(listenOptions, handleListening);
   }
 }
 
 export { ExpressBaseApp };
-export type { ExpressBaseAppConfig };
+export type { ExpressBaseAppConfig, StartListeningOptions };
