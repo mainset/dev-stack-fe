@@ -32,7 +32,9 @@ const nullLoaderModuleRules = [
 
 const SSR_SERVER_COMMON__WEBPACK_CONFIG_FRAGMENT: Configuration = {
   // common config
-  resolve: COMMON__WEBPACK_CONFIG_FRAGMENT.resolve,
+  ...(COMMON__WEBPACK_CONFIG_FRAGMENT.resolve && {
+    resolve: COMMON__WEBPACK_CONFIG_FRAGMENT.resolve,
+  }),
 
   // SSR server dedicated config
   target: 'node',
@@ -48,9 +50,9 @@ const SSR_SERVER_COMMON__WEBPACK_CONFIG_FRAGMENT: Configuration = {
     library: {
       type: 'module',
     },
-  },
-  experiments: {
-    outputModule: true,
+    // NOTE: webpack 5.114 dropped {experiments.outputModule} for this
+    // (a `module` library type turns it on as well)
+    module: true,
   },
   /*
   optimization: {

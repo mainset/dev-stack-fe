@@ -32,9 +32,8 @@
     "ms-cli": "./dist/esm/mainset-cli.mjs"
   },
   "scripts": {
-    "build:source": "node ./node_modules/@mainset/dev-stack-fe/node_modules/typescript/bin/tsc --project ./tsconfig.json",
-    "build:type": "node ./node_modules/@mainset/dev-stack-fe/node_modules/typescript/bin/tsc --project ./tsconfig.build-type.json",
-    "build": "npm run purge:dist && npm run build:source && npm run build:type",
+    "build:source": "node ./node_modules/@mainset/dev-stack-fe/node_modules/@typescript/native/bin/tsc --project ./tsconfig.json",
+    "build": "npm run purge:dist && npm run build:source",
     "dev": "cross-env NODE_ENV=development npm run build && node ./dist/esm/mainset-cli.mjs source-code --exec watch",
     "purge:dist": "rm -rf ./dist",
     "test": "node --test \"test/*.test.mjs\"",

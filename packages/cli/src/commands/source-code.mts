@@ -9,9 +9,7 @@ import {
 import {
   execImmediatePurgeDist,
   execImmediateTypeScriptCompileSourceCode,
-  execImmediateTypeScriptCompileTypeOnly,
   runStreamingTypeScriptCompileSourceCode,
-  runStreamingTypeScriptCompileTypeOnly,
 } from './process-runner-chunks/index.mjs';
 
 function registerSourceCodeCommand(program: Command) {
@@ -36,13 +34,11 @@ function registerSourceCodeCommand(program: Command) {
           // Step 1: purge dist folder
           execImmediatePurgeDist();
 
-          // Step 2: compile source code
+          // Step 2: compile source code — in one run, JS into {dist/esm} and
+          // declarations into {dist/types}, each with its maps
           execImmediateTypeScriptCompileSourceCode({
             configPath: typeScriptSourceCodeConfigPath,
           });
-
-          // Step 3: compile type only
-          execImmediateTypeScriptCompileTypeOnly();
 
           console.log('\n✅ Build completed successfully\n');
         } catch (error) {
@@ -60,13 +56,10 @@ function registerSourceCodeCommand(program: Command) {
           // A source file deleted since then keeps its stale output until the
           // next build.
 
-          // Step 1: watch source code
+          // Step 1: watch source code — JS, declarations and their maps
           runStreamingTypeScriptCompileSourceCode({
             configPath: typeScriptSourceCodeConfigPath,
           });
-
-          // Step 2: watch type only
-          runStreamingTypeScriptCompileTypeOnly();
         } catch (error) {
           initProcessCatchErrorLogger('source-code', error, 'watch');
         }

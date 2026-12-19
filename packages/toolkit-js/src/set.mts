@@ -8,16 +8,16 @@ function set<T extends object, V = unknown>(
   }
 
   // Parse path like "a.b[0].c" into ["a", "b", "0", "c"]
-  const keys = Array.isArray(path) ? path : path.match(/[^.[\]]+/g) || [];
+  const keys: (string | number)[] = Array.isArray(path)
+    ? path
+    : path.match(/[^.[\]]+/g) || [];
 
   let current: Record<string | number, unknown> = obj as Record<
     string | number,
     unknown
   >;
 
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-
+  for (const [i, key] of keys.entries()) {
     if (i === keys.length - 1) {
       current[key] = value;
       break; // Reached the end
