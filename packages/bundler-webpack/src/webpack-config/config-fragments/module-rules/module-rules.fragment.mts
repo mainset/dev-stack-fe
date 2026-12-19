@@ -9,8 +9,8 @@ import {
 const createBabelLoaderRule = (
   options: Record<string, unknown>,
 ): RuleSetRule => ({
-  test: /\.((ts|mts|tsx)|(js|mjs|jsx))$/,
-  exclude: /node_modules/,
+  test: /\.((ts|mts|tsx)|(js|mjs|jsx))$/u,
+  exclude: /node_modules/u,
   use: {
     loader: resolveHostPackageNodeModulesPath(
       '@mainset/bundler-webpack',
@@ -30,8 +30,8 @@ const SSR_SERVER_BABEL_LOADER__RULE__WEBPACK_CONFIG_FRAGMENT: RuleSetRule =
 
 const IMAGES__RULE__WEBPACK_CONFIG_FRAGMENTS: RuleSetRule[] = [
   {
-    test: /\.(avif|gif|ico|jpe?g|png|svg|webp)$/i,
-    exclude: /\.source\.svg$/,
+    test: /\.(avif|gif|ico|jpe?g|png|svg|webp)$/iu,
+    exclude: /\.source\.svg$/u,
     type: 'asset/resource',
     generator: {
       // NOTE: written to `<output.path>/assets/images/`, loaded from
@@ -49,7 +49,7 @@ const IMAGES__RULE__WEBPACK_CONFIG_FRAGMENTS: RuleSetRule[] = [
     },
   },
   {
-    test: /\.source\.svg$/,
+    test: /\.source\.svg$/u,
     type: 'asset/source',
   },
 ];

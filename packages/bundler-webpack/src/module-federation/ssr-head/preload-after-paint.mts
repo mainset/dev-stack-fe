@@ -29,13 +29,13 @@ const PRELOAD_AFTER_PAINT_SOURCE = `function(u){
   if(P&&P.supportedEntryTypes&&P.supportedEntryTypes.indexOf('paint')>=0){
     new P(function(list,observer){if(list.getEntriesByName('first-contentful-paint').length){observer.disconnect();go()}}).observe({type:'paint',buffered:true});
   }else{requestAnimationFrame(function(){requestAnimationFrame(go)})}
-}`.replace(/\n\s*/g, '');
+}`.replace(/\n\s*/gu, '');
 
 // The script's code, without the <script> element around it.
 const buildPreloadAfterPaintCode = (urls: string[]): string =>
   // `<` escaped: nothing in a URL may close the <script> element early.
   `(${PRELOAD_AFTER_PAINT_SOURCE})(${JSON.stringify(urls).replace(
-    /</g,
+    /</gu,
     '\\u003c',
   )})`;
 

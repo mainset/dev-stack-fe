@@ -278,8 +278,10 @@ const generateModuleFederationSSRContainerWebpackConfig = (
     );
   }
 
-  const { entry: _ssrServerEntry, ...ssrServerConfigWithoutEntry } =
-    ssrServerEnvBasedConfig;
+  // NOTE: without the base's own entry — {merge} would combine it with the
+  // container's `entry: {}` below instead of replacing it
+  const ssrServerConfigWithoutEntry = { ...ssrServerEnvBasedConfig };
+  delete ssrServerConfigWithoutEntry.entry;
   const pluginRemotes = generatePluginRemotes(remotes, 'ssrServerEntry');
 
   return merge<Configuration>(
