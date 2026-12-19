@@ -37,7 +37,7 @@ async function handleConfigurationDependencies(targetDir: string) {
 
     rl.close();
 
-    let installCommand = '';
+    let installCommand: string;
     // NOTE: the tools @mainset/dev-stack-fe's configs are for — its
     // peerDependencies. They're the project's own (not dev-stack-fe's
     // dependencies) because only a project's direct dependencies get their
@@ -80,7 +80,7 @@ async function handleConfigurationDependencies(targetDir: string) {
       console.log(
         consoleColorize('BRIGHT_GREEN', 'Dependencies installed successfully.'),
       );
-    } catch (error) {
+    } catch {
       console.error(
         consoleColorize(
           'BRIGHT_RED',

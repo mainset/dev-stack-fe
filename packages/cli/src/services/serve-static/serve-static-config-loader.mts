@@ -13,7 +13,7 @@ const options = parseCliOptions([
 ]);
 
 // Step-2: load Serve Static config from JSON file
-const isConfigFileJsonWithoutProcessEnvUsage = /\.json$/.test(
+const isConfigFileJsonWithoutProcessEnvUsage = /\.json$/u.test(
   options.serveStaticConfig,
 );
 

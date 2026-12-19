@@ -10,7 +10,7 @@ function set<T extends object, V = unknown>(
   // Parse path like "a.b[0].c" into ["a", "b", "0", "c"]
   const keys: (string | number)[] = Array.isArray(path)
     ? path
-    : path.match(/[^.[\]]+/g) || [];
+    : path.match(/[^.[\]]+/gu) || [];
 
   let current: Record<string | number, unknown> = obj as Record<
     string | number,
@@ -32,7 +32,7 @@ function set<T extends object, V = unknown>(
       // If the next key is an integer, initialize as an array, else object
       const nextKey = keys[i + 1];
       const isArrayIndex =
-        typeof nextKey === 'number' || /^(0|[1-9]\d*)$/.test(String(nextKey));
+        typeof nextKey === 'number' || /^(0|[1-9]\d*)$/u.test(String(nextKey));
 
       current[key] = isArrayIndex ? [] : {};
     }

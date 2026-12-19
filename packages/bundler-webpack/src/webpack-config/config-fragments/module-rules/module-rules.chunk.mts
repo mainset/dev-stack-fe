@@ -8,15 +8,15 @@ import type { RuleSetRule } from 'webpack';
 
 // RegEx patterns for matching module rules in Webpack configuration
 const CSS_STYLES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK = {
-  test: /\.(sa|sc|c)ss$/,
+  test: /\.(sa|sc|c)ss$/u,
 };
 
 const CSS_MODULES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK = {
-  test: /\.module\.(sa|sc|c)ss$/,
+  test: /\.module\.(sa|sc|c)ss$/u,
 };
 
 const FONTS__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK = {
-  test: /\.(woff|woff2|eot|ttf|otf)$/,
+  test: /\.(woff|woff2|eot|ttf|otf)$/u,
 };
 
 // Use options for CSS loader rule in Webpack configuration

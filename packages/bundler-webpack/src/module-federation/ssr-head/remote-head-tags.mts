@@ -40,7 +40,7 @@ const fetchJson = async <T,>(url: string): Promise<T> => {
 };
 
 const escapeAttribute = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  value.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;').replace(/</gu, '&lt;');
 
 // Inlined, not linked: a <link> holds the first paint until the file arrives
 // — from the remote's origin (a CDN), so a new connection first — which made
@@ -57,7 +57,7 @@ const buildStylesheetTag = (stylesheet: SSRStylesheet | string) => {
   }
 
   // NOTE: the only text that would end the <style> element early.
-  const content = stylesheet.content.replace(/<\/style/gi, '<\\/style');
+  const content = stylesheet.content.replace(/<\/style/giu, '<\\/style');
 
   return `<style data-href="${escapeAttribute(stylesheet.href)}">${content}</style>`;
 };

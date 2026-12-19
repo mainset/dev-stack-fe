@@ -37,7 +37,7 @@ const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
     splitChunks: {
       cacheGroups: {
         commons: {
-          test: /[\\/]node_modules[\\/]/,
+          test: /[\\/]node_modules[\\/]/u,
           name: 'vendors',
           // NOTE: initial chunks only — the packages a page needs to start.
           // With 'all' and a fixed {name}, every package from node_modules,

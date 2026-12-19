@@ -58,7 +58,7 @@ class InlineStylesheetsPlugin {
             stylesheetAsset.source
               .source()
               .toString()
-              .replace(/<\/style/gi, '<\\/style'),
+              .replace(/<\/style/giu, '<\\/style'),
           );
         };
 
