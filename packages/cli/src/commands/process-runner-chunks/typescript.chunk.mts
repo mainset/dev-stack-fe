@@ -37,11 +37,11 @@ function runStreamingTypeScriptCompileSourceCode({
 }) {
   const tscCLICommandPath = getTscCLICommandPath();
 
-  console.log('\n📝 Compiling .d.ts Types in watch mode ...');
+  console.log('\n📦 Compiling Source Code with TypeScript in watch mode ...');
   runStreamingCommand(tscCLICommandPath, ['--project', configPath, '--watch']);
 }
 
-// Type only
+// Type only — for a package whose JS another tool builds (`ms-cli node-sourcer`)
 function getTypeScriptTypeOnlyConfigPath() {
   const customTypeScriptTypeOnlyConfigPath = path.join(
     runtimePathById.root,

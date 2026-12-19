@@ -17,7 +17,7 @@ type IndexedDeclaration = {
   // `prop:value[!important]`, as it is written to the critical stylesheet.
   text: string;
   // Set for a custom property (`--name`): kept only when something kept reads it.
-  customProperty?: string;
+  customProperty?: string | undefined;
   // The custom properties its value reads (`var(--name)`).
   reads: string[];
   // The words of its value — for an `animation`, the @keyframes it may use.
@@ -31,7 +31,7 @@ type IndexedRule = {
   declarations: IndexedDeclaration[];
   // A rule with anything but declarations in it (nested rules): kept whole,
   // as written, when one of its selectors matches.
-  text?: string;
+  text?: string | undefined;
 };
 
 // @media, @supports…: a group of rules, filtered like the stylesheet itself.
@@ -113,7 +113,9 @@ const parseSelector = (selector: string): SelectorMatcher => {
 const CUSTOM_PROPERTY_READ_REGEX = /var\(\s*(--[^\s,)]+)/gu;
 
 const readCustomProperties = (text: string) =>
-  [...text.matchAll(CUSTOM_PROPERTY_READ_REGEX)].map((match) => match[1]);
+  [...text.matchAll(CUSTOM_PROPERTY_READ_REGEX)].flatMap(
+    (match) => match[1] ?? [],
+  );
 
 const indexDeclaration = (declaration: Declaration): IndexedDeclaration => {
   const { prop, value, important } = declaration;
@@ -364,7 +366,7 @@ const extractCriticalCss = (
 ): string => {
   const classNames = new Set(
     [...html.matchAll(/\sclass\s*=\s*(?:"([^"]*)"|'([^']*)')/giu)].flatMap(
-      (match) => (match[1] ?? match[2]).split(/\s+/u).filter(Boolean),
+      (match) => (match[1] ?? match[2] ?? '').split(/\s+/u).filter(Boolean),
     ),
   );
 
@@ -430,7 +432,7 @@ const INLINED_STYLESHEET_REGEX =
  */
 const inlineCriticalCss = (html: string): string => {
   const stylesheets = [...html.matchAll(INLINED_STYLESHEET_REGEX)].map(
-    ([tag, href, content]) => ({ tag, href, content }),
+    ([tag, href = '', content = '']) => ({ tag, href, content }),
   );
 
   if (stylesheets.length === 0) return html;

@@ -132,7 +132,19 @@ class SSRDevServer {
   private listeningPort: number | null = null;
   private readonly proxy = createProxyMiddleware<RoutedRequest, ServerResponse>(
     {
-      router: (req) => req[RENDER_TARGET],
+      router(req) {
+        const target = req[RENDER_TARGET];
+
+        // NOTE: set on every request right before it is proxied (see
+        // {handleRequest} and the `upgrade` listener)
+        if (!target) {
+          throw new Error(
+            '[mainset cli][ssr-dev-server] proxied without a render target',
+          );
+        }
+
+        return target;
+      },
       // NOTE: as any proxy in front of the app: the render process sees the
       // client's address, and its {trust proxy} (loopback) accepts it
       xfwd: true,

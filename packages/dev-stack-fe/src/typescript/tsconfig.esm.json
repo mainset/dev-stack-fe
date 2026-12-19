@@ -1,7 +1,11 @@
 {
   "extends": ["./tsconfig.json", "./tsconfig.common.fragment.json"],
   "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "nodenext"
+    // File Layout, left to the project by {tsconfig.json}; {configDir} is the
+    // consuming package's folder. {rootDir}: since TS 6 it defaults to that
+    // folder itself, which would output to {dist/esm/src/*}.
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist/esm",
+    "declarationDir": "${configDir}/dist/types"
   }
 }

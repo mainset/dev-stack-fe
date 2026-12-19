@@ -1,6 +1,3 @@
 {
-  "extends": "@mainset/dev-stack-fe/tsconfig--esm",
-  "compilerOptions": {
-    "outDir": "./dist/esm"
-  }
+  "extends": "@mainset/dev-stack-fe/tsconfig--esm"
 }

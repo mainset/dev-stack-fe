@@ -1,7 +1,7 @@
+// For packages whose JS Rslib builds (`ms-cli node-sourcer`)
 {
   "extends": "./tsconfig.esm.json",
   "compilerOptions": {
-    "emitDeclarationOnly": true,
-    "declaration": true
+    "emitDeclarationOnly": true
   }
 }

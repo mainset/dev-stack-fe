@@ -40,10 +40,13 @@ class Utf8ChunkLoadingPlugin {
       let hasWarned = false;
 
       compilation.hooks.runtimeModule.tap(PLUGIN_NAME, (runtimeModule) => {
-        const generate = runtimeModule.generate.bind(runtimeModule);
+        const { generate } = runtimeModule;
 
-        runtimeModule.generate = () => {
-          const code = generate();
+        // NOTE: a function, not an arrow: webpack calls {generate} on the
+        // module once it is attached to a chunk (`this` has its compilation,
+        // chunk and chunk graph), and the original needs that same `this`.
+        runtimeModule.generate = function () {
+          const code = generate.call(this);
 
           if (!code || !code.includes(HTTP_VM_STRATEGY_MARKER)) return code;
 

@@ -1,4 +1,4 @@
-import express, { Express } from 'express';
+import express, { type Express } from 'express';
 import type { Options } from 'http-proxy-middleware';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import type { AddressInfo, ListenOptions } from 'net';
@@ -8,6 +8,12 @@ import { pathToFileURL } from 'url';
 import { runtimePathById } from '../../runtime/index.mjs';
 import { consoleColorize } from '../../utils/console-colorize.mjs';
 import defaultExpressConfig from './express-base-app.config.json' with { type: 'json' };
+
+// NOTE: the defaults every {serveStatics} entry is completed with — the JSON
+// holds exactly one, which {noUncheckedIndexedAccess} can't know
+const [defaultServeStaticConfig] = defaultExpressConfig.serveStatics as [
+  (typeof defaultExpressConfig.serveStatics)[number],
+];
 
 interface ServeStaticConfig {
   rootPath?: string; // Path to the directory containing static files
@@ -24,15 +30,15 @@ interface ServeStaticConfig {
 }
 
 interface ExpressBaseAppConfig {
-  listenPort?: number;
-  serveStatics?: ServeStaticConfig[];
+  listenPort?: number | undefined;
+  serveStatics?: ServeStaticConfig[] | undefined;
   /**
    * http-proxy-middleware's options, one rule each: its {pathFilter} picks the
    * requests, which are forwarded with their path as it is ({pathRewrite}
    * changes it). @mainset/bundler-webpack's dev server reads the same
    * `config/proxy.config.mjs`.
    */
-  proxyConfigByPath?: Record<string, Options>;
+  proxyConfigByPath?: Record<string, Options> | undefined;
 }
 
 interface StartListeningOptions {
@@ -91,7 +97,7 @@ class ExpressBaseApp {
   }: Pick<ExpressBaseAppConfig, 'serveStatics'>) {
     serveStatics?.forEach((customServeStaticConfig) => {
       const serveStaticConfig = {
-        ...defaultExpressConfig.serveStatics[0],
+        ...defaultServeStaticConfig,
         ...customServeStaticConfig,
       };
 
@@ -119,7 +125,7 @@ class ExpressBaseApp {
   }: Pick<ExpressBaseAppConfig, 'serveStatics'>) {
     serveStatics?.forEach((customServeStaticConfig) => {
       const serveStaticConfig = {
-        ...defaultExpressConfig.serveStatics[0],
+        ...defaultServeStaticConfig,
         ...customServeStaticConfig,
       };
 

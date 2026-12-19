@@ -145,7 +145,7 @@ const generateModuleFederationWebappWebpackConfigFragment = ({
             ...(remotes && {
               remotes: generatePluginRemotes(remotes, 'webappEntry'),
             }),
-            shared,
+            ...(shared && { shared }),
           },
           ASYNC_STARTUP__MODULE_FEDERATION_CONFIG_CHUNK,
           pluginOptions,
@@ -304,8 +304,10 @@ const generateModuleFederationSSRContainerWebpackConfig = (
         // gets the ones that entry was built with, never a newer chunk under
         // the old name.
         chunkFilename: '[name].[contenthash].mjs',
+        // NOTE: a CommonJS container, whatever the config it is merged onto
+        // sets (webpack 5.114 dropped {experiments.outputModule} for this)
+        module: false,
       },
-      experiments: { outputModule: false },
       plugins: [
         // NOTE: NodeFederationPlugin (not plain ModuleFederationPlugin) even
         // for a remote that consumes nothing: the plain one leaves the exposed
@@ -322,7 +324,7 @@ const generateModuleFederationSSRContainerWebpackConfig = (
               library: { type: 'commonjs-module' },
               remotes: pluginRemotes,
               exposes,
-              shared,
+              ...(shared && { shared }),
               // NOTE: the browser build writes {mf-manifest.json} and
               // {mf-stats.json} into the same folder; two compilers writing
               // one file at once left it corrupt (two JSON documents in a

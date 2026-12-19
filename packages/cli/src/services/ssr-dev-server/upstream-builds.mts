@@ -30,7 +30,7 @@ interface UpstreamBuild {
   readonly phase: UpstreamPhase;
   /** The last successful build, `null` until there is one. */
   readonly builtHash: string | null;
-  readonly message?: string;
+  readonly message?: string | undefined;
 }
 
 interface UpstreamTiming {
@@ -122,7 +122,7 @@ class FollowedUpstream implements UpstreamBuild {
   readonly name: string;
   phase: UpstreamPhase = 'connecting';
   builtHash: string | null = null;
-  message?: string;
+  message?: string | undefined;
   private readonly url: string;
   private readonly eventsUrl: string;
   private readonly abortController = new AbortController();
