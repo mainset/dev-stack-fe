@@ -22,13 +22,6 @@ const nodeSourcerCommonPresetRslib = defineConfig({
           root: path.join(runtimePathById.dist, 'esm'),
         },
       },
-      autoExternal: {
-        // NOTE: bundle source of node_modules from dependencies into the lib build
-        dependencies: false,
-        devDependencies: true,
-        peerDependencies: true,
-        optionalDependencies: true,
-      },
     },
     {
       format: 'cjs',
@@ -40,13 +33,6 @@ const nodeSourcerCommonPresetRslib = defineConfig({
         distPath: {
           root: path.join(runtimePathById.dist, 'cjs'),
         },
-      },
-      autoExternal: {
-        // NOTE: bundle source of of node_modules from dependencies into the lib build
-        dependencies: false,
-        devDependencies: true,
-        peerDependencies: true,
-        optionalDependencies: true,
       },
     },
   ],
@@ -60,6 +46,13 @@ const nodeSourcerCommonPresetRslib = defineConfig({
   },
   output: {
     target: 'node',
+    autoExternal: {
+      // NOTE: bundle source of node_modules from dependencies into the lib build
+      dependencies: false,
+      devDependencies: true,
+      peerDependencies: true,
+      optionalDependencies: true,
+    },
     distPath: {
       root: runtimePathById.dist,
     },
