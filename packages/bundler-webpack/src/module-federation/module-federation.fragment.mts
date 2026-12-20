@@ -310,6 +310,8 @@ const generateModuleFederationSSRContainerWebpackConfig = (
         // sets (webpack 5.114 dropped {experiments.outputModule} for this)
         module: false,
       },
+      // NOTE: the pinned webpack 5.110 still reads it (see server.ssr.config)
+      experiments: { outputModule: false },
       plugins: [
         // NOTE: NodeFederationPlugin (not plain ModuleFederationPlugin) even
         // for a remote that consumes nothing: the plain one leaves the exposed

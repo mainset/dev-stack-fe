@@ -50,10 +50,14 @@ const SSR_SERVER_COMMON__WEBPACK_CONFIG_FRAGMENT: Configuration = {
     library: {
       type: 'module',
     },
-    // NOTE: webpack 5.114 dropped {experiments.outputModule} for this
-    // (a `module` library type turns it on as well)
+    // NOTE: webpack >= 5.114 needs only this (it dropped {experiments.outputModule});
+    // the pinned 5.110 needs both (a `module` library type turns it on as well)
     module: true,
   },
+  // !IMPORTANT: webpack is pinned to ~5.110.3: 5.114's module concatenation drops a module
+  // the SSR server bundle still uses (its import gone, the reference left: "X is not
+  // defined" at render). Remove with the pin.
+  experiments: { outputModule: true },
   /*
   optimization: {
     // !IMPORTANT: {splitChunks} is designed to optimize the client-side JavaScript
