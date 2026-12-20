@@ -1,4 +1,5 @@
 import { resolveHostPackageNodeModulesPath } from '@mainset/cli/runtime';
+import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
 import TerserPlugin from 'terser-webpack-plugin';
 import type { Configuration } from 'webpack';
@@ -32,7 +33,10 @@ const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
     chunkFilename: 'js/[id].[chunkhash:8].min.js',
   },
   optimization: {
-    minimizer: [new TerserPlugin()],
+    // NOTE: a list of its own replaces webpack's defaults, CSS included —
+    // without CssMinimizerPlugin the `.min.css` files were left as written
+    // (a shell's whole @mainset/ui-core, 237 KB, render-blocking).
+    minimizer: [new TerserPlugin(), new CssMinimizerPlugin()],
     // https://webpack.js.org/plugins/split-chunks-plugin/#split-chunks-example-2
     splitChunks: {
       cacheGroups: {
