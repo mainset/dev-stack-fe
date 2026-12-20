@@ -1,3 +1,5 @@
+import { createRequire } from 'module';
+import path from 'path';
 import type { Configuration } from 'webpack';
 
 import type { ModuleFederationPluginOptions } from './module-federation.types.mjs';
@@ -23,6 +25,36 @@ const SSR_SCRIPTS_FILENAME = 'ssr-scripts.json';
 const ASYNC_STARTUP__MODULE_FEDERATION_CONFIG_CHUNK: Partial<ModuleFederationPluginOptions> =
   {
     experiments: { asyncStartup: true },
+  };
+
+// NOTE: a remote's types are emitted by dev-stack-fe's TypeScript 7 (its
+// {@typescript/native}, the {typescript} 7 package). The DTS plugin runs the
+// {bin.tsc} of whatever {typescript} resolves from the app — there,
+// dev-stack-fe's {typescript} (the TypeScript 6 API for tooling), whose bin is
+// {tsc6}: "#TYPE-001 Failed to generate type declaration". It still reads the
+// tsconfig and lists the files through that API; only the emit runs this
+// {tsc}, as `node <tsc>` so it needs no executable bit (nor a shebang on Windows).
+const resolveTypeScriptCompilerPath = () => {
+  const requireFromDevStackFe = createRequire(
+    import.meta.resolve('@mainset/dev-stack-fe/eslint'),
+  );
+  const packageJsonPath = requireFromDevStackFe.resolve(
+    '@typescript/native/package.json',
+  );
+  const { bin } = requireFromDevStackFe(packageJsonPath) as {
+    bin: { tsc: string };
+  };
+
+  return path.resolve(path.dirname(packageJsonPath), bin.tsc);
+};
+
+const TYPESCRIPT__MODULE_FEDERATION_CONFIG_CHUNK: Partial<ModuleFederationPluginOptions> =
+  {
+    dts: {
+      generateTypes: {
+        compilerInstance: `"${process.execPath}" "${resolveTypeScriptCompilerPath()}"`,
+      },
+    },
   };
 
 // NOTE: Module Federation's tooling writes into all three folders on every
@@ -66,5 +98,6 @@ export {
   REMOTE_ENTRY_FILENAME__WEBAPP,
   SSR_SCRIPTS_FILENAME,
   SSR_STYLESHEETS_FILENAME,
+  TYPESCRIPT__MODULE_FEDERATION_CONFIG_CHUNK,
   WATCH_OPTIONS__MODULE_FEDERATION__WEBPACK_CONFIG_CHUNK,
 };

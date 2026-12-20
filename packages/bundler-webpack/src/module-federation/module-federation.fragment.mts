@@ -17,6 +17,7 @@ import {
   REMOTE_ENTRY_FILENAME__WEBAPP,
   SSR_SCRIPTS_FILENAME,
   SSR_STYLESHEETS_FILENAME,
+  TYPESCRIPT__MODULE_FEDERATION_CONFIG_CHUNK,
   WATCH_OPTIONS__MODULE_FEDERATION__WEBPACK_CONFIG_CHUNK,
 } from './module-federation.chunk.mjs';
 import type {
@@ -148,6 +149,7 @@ const generateModuleFederationWebappWebpackConfigFragment = ({
             ...(shared && { shared }),
           },
           ASYNC_STARTUP__MODULE_FEDERATION_CONFIG_CHUNK,
+          TYPESCRIPT__MODULE_FEDERATION_CONFIG_CHUNK,
           pluginOptions,
         ),
       ),
@@ -227,6 +229,7 @@ const generateModuleFederationSSRServerWebpackConfigFragment = ({
             shared: eagerShared,
             runtimePlugins: [NODE_FEDERATION_RUNTIME_PLUGIN_PATH],
           },
+          TYPESCRIPT__MODULE_FEDERATION_CONFIG_CHUNK,
           pluginOptions,
         ),
         {},
@@ -336,6 +339,7 @@ const generateModuleFederationSSRContainerWebpackConfig = (
               // manifest, so it publishes none.
               manifest: false,
             },
+            TYPESCRIPT__MODULE_FEDERATION_CONFIG_CHUNK,
             pluginOptions,
           ),
           {},
