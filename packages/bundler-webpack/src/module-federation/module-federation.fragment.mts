@@ -122,7 +122,8 @@ const REMOTE_PUBLIC_PATH_CHECK_PLUGIN = {
 // there is no server HTML to put them in.
 // NOTE: every app's page preloads its own startup scripts (see
 // PreloadStartupScriptsPlugin) — the ones its dynamic imports marked
-// `webpackPreload: true` lead to.
+// `webpackPreload: true` lead to: after the first paint in SSR, at once in
+// CSR (nothing paints before they've run).
 const generateModuleFederationWebappWebpackConfigFragment = ({
   name,
   exposes,
@@ -157,7 +158,9 @@ const generateModuleFederationWebappWebpackConfigFragment = ({
       ...(isSsrRemote
         ? [new RemoteStylesheetsPlugin(), new RemoteScriptsPlugin()]
         : []),
-      new PreloadStartupScriptsPlugin(),
+      new PreloadStartupScriptsPlugin({
+        afterPaint: process.env.MS_CLI__WEBPACK_SERVE_MODE !== 'csr',
+      }),
     ],
   };
 };

@@ -267,9 +267,16 @@ compilation (wherever html-webpack-plugin builds a page).
 async boundary) → the app → shared libraries (react, …). The browser learns of each one only by
 running the one before.
 
-**Solution.** It puts an inline script first in `<head>` that preloads them all, after the first
-paint ([`buildPreloadAfterPaintCode`](#buildpreloadafterpaintcodeurls)). The list comes from the chunk
-graph:
+**Solution.** It preloads them all from the top of `<head>`:
+
+- **SSR:** an inline script that preloads them after the first paint
+  ([`buildPreloadAfterPaintCode`](#buildpreloadafterpaintcodeurls)).
+- **CSR** (`--serveMode csr`): `<link rel="preload" as="script">` tags, requested with the entry.
+  The page paints nothing until these scripts have run, so waiting for a paint would only delay
+  them. There's also no inline script, so a page whose Content-Security-Policy allows scripts only
+  from its CDN needs nothing more. An inline script would be blocked there, and the preloads with it.
+
+The list comes from the chunk graph:
 
 - From each entry, it follows the dynamic imports marked **`webpackPreload: true`**, and theirs in
   turn. Mark the startup chain: `import(/* webpackPreload: true */ './bootstrap')`. Only marked

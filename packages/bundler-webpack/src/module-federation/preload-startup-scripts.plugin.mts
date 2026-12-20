@@ -13,9 +13,14 @@ type ProvideSharedModule = Module & { _name?: unknown };
 type ConsumeSharedModule = Module & { options?: { shareKey?: string } };
 
 // Preloads the app's own scripts its page needs before it can start
-// (hydrate) — not just the entry, which html-webpack-plugin already adds —
-// from a small inline script in the page's <head>, once the page has painted
-// (see ./ssr-head/preload-after-paint.mts for why then).
+// (hydrate) — not just the entry, which html-webpack-plugin already adds:
+// - SSR (`afterPaint`): from a small inline script in the page's <head>, once
+//   the page has painted (see ./ssr-head/preload-after-paint.mts for why then).
+// - CSR: as <link rel="preload" as="script"> tags in the <head>, at once —
+//   the page paints nothing before these scripts have run, so waiting for a
+//   paint would only delay them. And no inline script: a page whose
+//   Content-Security-Policy allows scripts from its CDN only needs nothing
+//   more (an inline one it would block, and the preloads with it).
 //
 // Why: the browser otherwise only learns of each script by running the one
 // before it — entry → bootstrap (Module Federation's async boundary) → the
@@ -110,7 +115,19 @@ const collectStartupScripts = (compilation: Compilation) => {
   };
 };
 
+interface PreloadStartupScriptsPluginOptions {
+  // After the first paint, from an inline script (SSR); otherwise at once,
+  // from <link> tags (CSR).
+  afterPaint: boolean;
+}
+
 class PreloadStartupScriptsPlugin {
+  private readonly afterPaint: boolean;
+
+  constructor({ afterPaint }: PreloadStartupScriptsPluginOptions) {
+    this.afterPaint = afterPaint;
+  }
+
   apply(compiler: Compiler) {
     const { WebpackError } = compiler.webpack;
 
@@ -131,19 +148,31 @@ class PreloadStartupScriptsPlugin {
 
         if (!files.length) return assetTagGroups;
 
-        const preloadTag = HtmlWebpackPlugin.createHtmlTagObject(
-          'script',
-          {},
-          buildPreloadAfterPaintCode(
-            files.map((file) => `${assetTagGroups.publicPath}${file}`),
-          ),
-        );
+        const urls = files.map((file) => `${assetTagGroups.publicPath}${file}`);
+        // NOTE: no `crossorigin` — as buildPreloadAfterPaintCode's links
+        // (./ssr-head/preload-after-paint.mts)
+        const preloadTags = this.afterPaint
+          ? [
+              HtmlWebpackPlugin.createHtmlTagObject(
+                'script',
+                {},
+                buildPreloadAfterPaintCode(urls),
+              ),
+            ]
+          : urls.map((href) =>
+              HtmlWebpackPlugin.createHtmlTagObject('link', {
+                rel: 'preload',
+                as: 'script',
+                href,
+              }),
+            );
 
         return {
           ...assetTagGroups,
-          // First in <head>, so it's waiting for the first paint however
-          // early that comes.
-          headTags: [preloadTag, ...assetTagGroups.headTags],
+          // First in <head>: the inline script is then waiting for the first
+          // paint however early that comes; the links are requested with the
+          // entry.
+          headTags: [...preloadTags, ...assetTagGroups.headTags],
         };
       });
     });
