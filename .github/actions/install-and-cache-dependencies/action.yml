@@ -19,9 +19,12 @@ runs:
     #     fi
     #   shell: bash
 
-    # Restore pnpm store from cache if GitHub Action been running on commit before
-    - name: Restore pnpm store from cache
-      uses: actions/cache@v4
+    # Restore the pnpm store from the cache, if a run already saved one
+    # NOTE: one step is enough — {actions/cache} restores here and saves the
+    # store again when the job ends. The cache is available to other jobs in
+    # the same workflow run, or in future runs, once it has been uploaded.
+    - name: Cache pnpm store
+      uses: actions/cache@v6
       with:
         path: .pnpm-store
         key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -29,32 +32,23 @@ runs:
           ${{ runner.os }}-pnpm-store-
 
     # Setup Node.js
+    # NOTE: the major the root package.json's {engines.node} asks for
     - name: Set up Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
-        node-version: 24
+        node-version: 26
         registry-url: ${{ inputs.node-registry-url }}
 
-    # Enable corepack and prepare pnpm
-    - name: Enable corepack and prepare pnpm
-      run: |
-        corepack enable
-        corepack prepare pnpm@latest-10 --activate
-        pnpm config set store-dir .pnpm-store
+    # Setup pnpm
+    # NOTE: not corepack — Node.js no longer ships it from v25. With no
+    # {version}, the action installs the one the root package.json's
+    # {packageManager} names.
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+
+    - name: Use the cached pnpm store
+      run: pnpm config set store-dir .pnpm-store
       shell: bash
-
-    # NOTE: Caching the pnpm store here speeds up installs for any job using this action,
-    # as long as the cache key matches. The cache is available to other jobs in the same
-    # workflow run, or in future runs for the same commit, once it has been uploaded.
-
-    # Cache pnpm store
-    - name: Cache pnpm store
-      uses: actions/cache@v4
-      with:
-        path: .pnpm-store
-        key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-        restore-keys: |
-          ${{ runner.os }}-pnpm-store-
 
     # Install dependencies
     - name: Install dependencies
