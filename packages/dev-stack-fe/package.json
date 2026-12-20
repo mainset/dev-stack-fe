@@ -1,6 +1,6 @@
 {
   "name": "@mainset/dev-stack-fe",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "description": "Modern dev stack for front-end infrastructure for mainset projects",
   "homepage": "https://github.com/mainset/dev-stack-fe/tree/main/packages/dev-stack-fe",
   "bugs": {
@@ -54,12 +54,12 @@
     "stylelint": "^18.2.0"
   },
   "peerDependencies": {
-    "@commitlint/cli": ">=21.0.0 <22.0.0",
+    "@commitlint/cli": ">=21.3.0 <22.0.0",
     "cross-env": ">=10.1.0 <11.0.0",
-    "eslint": ">=10.0.0 <11.0.0",
+    "eslint": ">=10.17.0 <11.0.0",
     "husky": ">=9.1.7 <10.0.0",
-    "lint-staged": ">=16.0.0 <18.0.0",
-    "prettier": ">=3.6.2 <4.0.0",
-    "stylelint": ">=18.0.0 <19.0.0"
+    "lint-staged": ">=17.7.0 <18.0.0",
+    "prettier": ">=3.10.3 <4.0.0",
+    "stylelint": ">=18.2.0 <19.0.0"
   }
 }
