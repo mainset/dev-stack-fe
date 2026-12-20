@@ -3,6 +3,7 @@ import { Command } from 'commander';
 
 import {
   registerInitCommand,
+  registerLintCommand,
   registerNodeSourcerCommand,
   registerPurgeCommand,
   registerSourceCodeCommand,
@@ -21,6 +22,7 @@ program
   .version('0.1.0');
 
 registerInitCommand(program);
+registerLintCommand(program);
 registerNodeSourcerCommand(program);
 registerPurgeCommand(program);
 registerSourceCodeCommand(program);
