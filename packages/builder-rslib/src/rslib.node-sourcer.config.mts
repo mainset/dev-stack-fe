@@ -1,14 +1,14 @@
 import '@mainset/cli/process-env-type';
 import { NODE_ENV, runtimePathById } from '@mainset/cli/runtime';
-import { defineConfig } from '@rslib/core';
 import path from 'path';
 
+import type { RslibPresetConfig } from './utils.mjs';
 import { initRslibConfigGenerator } from './utils.mjs';
 
 // NOTE: there is no sense in minimizing {*.min.js} / {*.min.css} output files in node package
 // during development debugging complete JS code / full CSS class gives a better dev experience
 // the bundler of the final web app should be responsible for the minification of the final output files
-const nodeSourcerCommonPresetRslib = defineConfig({
+const nodeSourcerCommonPresetRslib: RslibPresetConfig = {
   mode: process.env.NODE_ENV || NODE_ENV.PRODUCTION,
   lib: [
     {
@@ -62,7 +62,7 @@ const nodeSourcerCommonPresetRslib = defineConfig({
     // importing this one (often started in parallel) find its files missing.
     cleanDistPath: false,
   },
-});
+};
 
 const generateNodeSourcerRslibConfig = initRslibConfigGenerator(
   nodeSourcerCommonPresetRslib,
