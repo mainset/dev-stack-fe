@@ -1,13 +1,12 @@
-// Run against the build (`pnpm build && pnpm test`): the dev server's small
-// parts, each on its own.
+// The dev server's small parts, each on its own.
+import { describe, it } from '@mainset/cli/test';
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { InspectorHandover } from '../dist/esm/services/ssr-dev-server/inspector-handover.mjs';
-import { withoutInspectorFlags } from '../dist/esm/services/ssr-dev-server/render-process.mjs';
-import { RequestGate } from '../dist/esm/services/ssr-dev-server/request-gate.mjs';
-import { readServerSentEvents } from '../dist/esm/services/ssr-dev-server/upstream-builds.mjs';
+import { InspectorHandover } from '../inspector-handover.mts';
+import { withoutInspectorFlags } from '../render-process.mts';
+import { RequestGate } from '../request-gate.mts';
+import { readServerSentEvents } from '../upstream-builds.mts';
 
 describe('RequestGate', () => {
   it('lets requests through at once while open', async () => {

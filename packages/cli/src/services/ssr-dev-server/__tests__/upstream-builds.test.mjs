@@ -1,17 +1,14 @@
-// Run against the build (`pnpm build && pnpm test`): a dev server following
+// A dev server following
 // another's builds (UpstreamBuilds), against a real event stream (DevEvents)
 // served on a local port.
+import { afterEach, describe, it } from '@mainset/cli/test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { afterEach, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { DevEvents } from '../dist/esm/services/ssr-dev-server/dev-events.mjs';
-import {
-  UpstreamBuilds,
-  readServerSentEvents,
-} from '../dist/esm/services/ssr-dev-server/upstream-builds.mjs';
+import { DevEvents } from '../dev-events.mts';
+import { UpstreamBuilds, readServerSentEvents } from '../upstream-builds.mts';
 
 // NOTE: the real ones, in milliseconds instead of seconds
 const TIMING = {

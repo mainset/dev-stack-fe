@@ -7,6 +7,11 @@ node_modules
 # architecture base structure
 dist
 
+# test reports
+coverage
+playwright-report
+test-results
+
 # secrets
 .npmrc
 .env*

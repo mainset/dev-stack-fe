@@ -40,7 +40,11 @@ const nodeSourcerCommonPresetRslib: RslibPresetConfig = {
     entry: {
       index: process.env.MS_CLI__RSLIB_BUNDLESS_MODE
         ? // NOTE: the {.replace} is required to make the path work on Windows OS
-          path.join(runtimePathById.src, '/**/*').replace(/\\/gu, '/')
+          [
+            path.join(runtimePathById.src, '/**/*').replace(/\\/gu, '/'),
+            // NOTE: tests run from source, they don't ship
+            `!${path.join(runtimePathById.src, '/**/__tests__/**').replace(/\\/gu, '/')}`,
+          ]
         : path.join(runtimePathById.src, 'index.mts'),
     },
   },

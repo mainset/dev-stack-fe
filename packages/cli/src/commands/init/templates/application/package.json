@@ -9,7 +9,8 @@
     "build:csr": "ms-cli web-app --exec build --serveMode csr",
     "serve": "ms-cli web-app --exec serve-static",
     "serve:csr": "ms-cli web-app --exec serve-static --serveMode csr",
-    "lint": "ms-cli lint"
+    "lint": "ms-cli lint",
+    "test": "ms-cli test"
   },
   "dependencies": {
     "react": "^19.2.8",
@@ -17,7 +18,7 @@
   },
   "devDependencies": {
     "@mainset/bundler-webpack": "^0.6.3",
-    "@mainset/cli": "^0.8.0",
+    "@mainset/cli": "^0.9.0",
     "@mainset/toolkit-js": "^0.2.2",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/react": "^19.2.18",

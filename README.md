@@ -22,12 +22,12 @@ pnpm run dev:apps
 
 ## Packages Overview
 
-| Package                                              | Description                                             |
-| ---------------------------------------------------- | ------------------------------------------------------- |
-| [@mainset/dev-stack-fe](packages/dev-stack-fe)       | Dev Stack and Code Quality tools                        |
-| [@mainset/cli](packages/cli)                         | CLI tool for managing builds and development workflows  |
-| --------------------------------------------------   | ------------------------------------------------------- |
-| [@mainset/builder-rslib](packages/builder-rslib)     | Utilities for building node packages                    |
-| [@mainset/bundler-webpack](packages/bundler-webpack) | Utilities for bundling web applications                 |
-| --------------------------------------------------   | ------------------------------------------------------- |
-| [@mainset/toolkit-js](packages/toolkit-js)           | JS Utility functions and helpers                        |
+| Package                                              | Description                                                                                           |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [@mainset/dev-stack-fe](packages/dev-stack-fe)       | Dev Stack and Code Quality tools                                                                      |
+| [@mainset/cli](packages/cli)                         | CLI tool for managing builds and development workflows ([docs](packages/cli/README.md#documentation)) |
+| --------------------------------------------------   | -------------------------------------------------------                                               |
+| [@mainset/builder-rslib](packages/builder-rslib)     | Utilities for building node packages                                                                  |
+| [@mainset/bundler-webpack](packages/bundler-webpack) | Utilities for bundling web applications                                                               |
+| --------------------------------------------------   | -------------------------------------------------------                                               |
+| [@mainset/toolkit-js](packages/toolkit-js)           | JS Utility functions and helpers                                                                      |

@@ -7,5 +7,13 @@
     "rootDir": "${configDir}/src",
     "outDir": "${configDir}/dist/esm",
     "declarationDir": "${configDir}/dist/types"
-  }
+  },
+  // NOTE: tests never ship: they stay out of {dist}, and so out of the npm
+  // package. A project with an {exclude} of its own replaces this list.
+  "exclude": [
+    "${configDir}/dist",
+    "${configDir}/e2e",
+    "${configDir}/vitest.config.*",
+    "${configDir}/src/**/__tests__"
+  ]
 }

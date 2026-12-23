@@ -1,0 +1,27 @@
+name: Check pull request
+
+# NOTE: started by hand for now (Actions → Check pull request → Run workflow).
+# To check every pull request, uncomment the triggers.
+on:
+  workflow_dispatch:
+  # pull_request:
+  # push:
+  #   branches: [main]
+
+# A newer push to the same branch cancels the run in progress
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: mainset/pipeliner/.github/workflows/check-pull-request.yml@v1
+    with:
+      # NOTE: the CLI first: installing links its `ms-cli` into every package
+      install-command: pnpm run ci:preinstall && pnpm install --frozen-lockfile
+      build-command: pnpm run ci:prebuild && pnpm run build:packages
+      # The CLI's dev server, no browser
+      e2e-command: pnpm --filter @mainset/cli test:e2e

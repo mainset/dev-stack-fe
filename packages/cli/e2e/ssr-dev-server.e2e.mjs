@@ -4,16 +4,19 @@
 // Slow (real webpack builds): run on its own, `pnpm test:e2e`, after
 // building the packages (`pnpm build:packages` at the repository root). Needs
 // port 3000 free. It edits the app's HomePage.tsx, and restores it.
+import { test } from '@mainset/cli/e2e';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
-import { after, before, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
-import { readServerSentEvents } from '../../dist/esm/services/ssr-dev-server/upstream-builds.mjs';
+import { readServerSentEvents } from './read-server-sent-events.mjs';
 
-const APP_DIR = new URL('../../../../apps/example-react/', import.meta.url)
-  .pathname;
+const APP_DIR = fileURLToPath(
+  new URL('../../../apps/example-react/', import.meta.url),
+);
 const PAGE_PATH = `${APP_DIR}src/pages/Home/HomePage.tsx`;
 const ORIGIN = 'http://localhost:3000';
 
@@ -37,7 +40,7 @@ const waitFor = async (check, timeoutMs, what) => {
     }
 
     if (Date.now() - startedAt > timeoutMs) {
-      throw new Error(`timed out waiting for ${what}`);
+      throw new Error(`timed out waiting for ${what()}`);
     }
 
     // eslint-disable-next-line no-await-in-loop
@@ -87,11 +90,11 @@ const countRenderProcesses = () =>
       ),
     ).length;
 
-describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
+test.describe('ms-cli web-app --exec serve (SSR)', () => {
   let devServer;
   let output = '';
 
-  before(async () => {
+  test.beforeAll(async () => {
     assert.ok(
       await isPortFree(),
       `port 3000 is taken: stop what runs there first`,
@@ -102,7 +105,13 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
       ['web-app', '--exec', 'serve'],
       {
         cwd: APP_DIR,
-        env: { ...process.env, NODE_ENV: 'development' },
+        env: {
+          // NOTE: a fresh checkout has no {.env}, and the app doesn't start
+          // without its variables
+          ...parseEnv(fs.readFileSync(`${APP_DIR}.env.example`, 'utf8')),
+          ...process.env,
+          NODE_ENV: 'development',
+        },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     );
@@ -116,17 +125,17 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
     await waitFor(
       async () => (await getPage().catch(() => null))?.status === 200,
       120_000,
-      `the first page (dev server output:\n${output.slice(-2_000)})`,
+      () => `the first page (dev server output:\n${output.slice(-2_000)})`,
     );
   });
 
-  after(async () => {
+  test.afterAll(async () => {
     fs.writeFileSync(PAGE_PATH, originalPage);
     devServer?.kill();
     await sleep(1_000);
   });
 
-  it('serves the page from a render process, with the reload script', async () => {
+  test('serves the page from a render process, with the reload script', async () => {
     const page = await getPage();
 
     assert.match(page.html, /Hello world/u);
@@ -138,7 +147,7 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
     assert.equal(countRenderProcesses(), 1);
   });
 
-  it('serves an edit on the very next request, held while it builds', async () => {
+  test('serves an edit on the very next request, held while it builds', async () => {
     const before = await getPage();
 
     editPage((page) => page.replace('Hello world', 'Hello e2e'));
@@ -152,11 +161,11 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
     await waitFor(
       () => countRenderProcesses() === 1,
       15_000,
-      'the previous render process to stop',
+      () => 'the previous render process to stop',
     );
   });
 
-  it('keeps the last good page while a build fails, and reports the error', async () => {
+  test('keeps the last good page while a build fails, and reports the error', async () => {
     const before = await getPage();
 
     editPage((page) =>
@@ -167,7 +176,7 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
     await waitFor(
       async () => (await getServerEvent()).phase === 'failed',
       30_000,
-      'the failed build',
+      () => 'the failed build',
     );
 
     const during = await getPage();
@@ -185,7 +194,7 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
     assert.notEqual(fixed.generation, before.generation);
   });
 
-  it('does not restart a render process that crashes as it starts, until the next build', async () => {
+  test('does not restart a render process that crashes as it starts, until the next build', async () => {
     editPage(
       (page) =>
         `${page}\nif (typeof window === 'undefined') setTimeout(() => { throw new Error('e2e crash'); }, 500);\n`,
@@ -193,7 +202,7 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
     await waitFor(
       async () => (await getServerEvent()).phase === 'failed',
       30_000,
-      'the crash',
+      () => 'the crash',
     );
     await sleep(2_000);
 
@@ -207,17 +216,17 @@ describe('ms-cli web-app --exec serve (SSR)', { timeout: 300_000 }, () => {
     await waitFor(
       async () => (await getPage()).status === 200,
       30_000,
-      'the next build to serve',
+      () => 'the next build to serve',
     );
   });
 
-  it('leaves nothing running once stopped', async () => {
+  test('leaves nothing running once stopped', async () => {
     devServer.kill();
-    await waitFor(isPortFree, 10_000, 'port 3000 to be free');
+    await waitFor(isPortFree, 10_000, () => 'port 3000 to be free');
     await waitFor(
       () => countRenderProcesses() === 0,
       10_000,
-      'the render processes to stop',
+      () => 'the render processes to stop',
     );
   });
 });
