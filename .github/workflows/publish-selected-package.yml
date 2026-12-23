@@ -80,6 +80,17 @@ jobs:
             fi
           fi
 
+      # NOTE: {pnpm publish --filter} skips a version that is already on npm and
+      # still succeeds. This runs before the GitHub release is created, as that
+      # step would overwrite the description of the existing release
+      - name: Check that the version is not published yet
+        run: |
+          if npm view "$RELEASE_NAME" version >/dev/null 2>&1; then
+            echo "❌ Error: $RELEASE_NAME is already published to npm"
+            echo "Increase the version in the package's package.json first"
+            exit 1
+          fi
+
       # Get PR description or last commit message for release body
       - name: Set release body
         id: release_body
