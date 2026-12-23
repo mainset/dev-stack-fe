@@ -134,12 +134,15 @@ function execImmediateVitest({
   configPath,
   watch,
   coverage,
+  changed,
   runnerArgs,
 }: {
   testKind?: Exclude<TestKind, 'e2e'> | undefined;
   configPath?: string | undefined;
   watch: boolean;
   coverage: boolean;
+  /** {true}: what isn't committed yet; a branch or a commit: since then */
+  changed?: string | true | undefined;
   runnerArgs: string[];
 }) {
   console.log(
@@ -167,6 +170,9 @@ function execImmediateVitest({
         ? path.resolve(runtimePathById.root, configPath)
         : getVitestConfigPath(),
       ...(coverage ? ['--coverage'] : []),
+      ...(changed
+        ? [changed === true ? '--changed' : `--changed=${changed}`]
+        : []),
       ...runnerArgs,
     ],
     {

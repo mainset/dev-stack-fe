@@ -20,6 +20,9 @@ jobs:
   check:
     uses: mainset/pipeliner/.github/workflows/check-pull-request.yml@v1
     with:
+      # NOTE: many of the CLI's tests run its built files, which --changed can't
+      # trace back to a change in the sources
+      only-changed: false
       # NOTE: the CLI first: installing links its `ms-cli` into every package
       install-command: pnpm run ci:preinstall && pnpm install --frozen-lockfile
       build-command: pnpm run ci:prebuild && pnpm run build:packages

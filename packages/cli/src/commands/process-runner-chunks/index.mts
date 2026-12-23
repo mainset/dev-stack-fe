@@ -1,3 +1,4 @@
+export * from './lint-files.chunk.mjs';
 export * from './lint.chunk.mjs';
 export * from './rslib.chunk.mjs';
 export * from './system.chunk.mjs';

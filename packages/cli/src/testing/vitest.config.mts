@@ -1,5 +1,5 @@
 import type { ViteUserConfig } from 'vitest/config';
-import { defineConfig, mergeConfig } from 'vitest/config';
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 
 import { testFilesVitePlugin } from './test-files.vite-plugin.mjs';
 import {
@@ -26,6 +26,12 @@ const vitestMainsetConfig: ViteUserConfig = defineConfig({
     exclude: [
       ...IGNORED_FOLDERS_GLOBS,
       ...(testKind === 'unit' ? [INTEGRATION_TEST_FILES_GLOB] : []),
+    ],
+    // NOTE: with `ms-cli test --changed`, a change in one of these runs every
+    // test. Vitest's own list has {package.json} and its config.
+    forceRerunTriggers: [
+      ...configDefaults.forceRerunTriggers,
+      '**/{pnpm-lock.yaml,package-lock.json,yarn.lock}/**',
     ],
     coverage: {
       provider: 'v8',

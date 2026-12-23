@@ -44,20 +44,64 @@ function execImmediateLinter(
   return status === 0;
 }
 
-function execImmediateESLint({ fix }: { fix: boolean }) {
-  console.log('\n🔍 Linting JS / TS with ESLint ...');
+// NOTE: cmd reads the arguments on Windows (see above): the quotes keep a name
+// with a space or an `&` in one piece. A name there never holds a quote.
+const toFileArgs = (files: string[]) =>
+  process.platform === 'win32' ? files.map((file) => `"${file}"`) : files;
 
-  return execImmediateLinter('eslint', ['.', ...(fix ? ['--fix'] : [])]);
+const formatFilesCount = (count: number) =>
+  `${count} changed ${count === 1 ? 'file' : 'files'}`;
+
+/** Lints {files}, or everything without them. */
+function execImmediateESLint({
+  fix,
+  files,
+}: {
+  fix: boolean;
+  files?: string[] | undefined;
+}) {
+  if (files?.length === 0) {
+    console.log('\nNo changed JS / TS files.');
+
+    return true;
+  }
+
+  console.log(
+    `\n🔍 Linting ${files ? `${formatFilesCount(files.length)} ` : 'JS / TS '}with ESLint ...`,
+  );
+
+  return execImmediateLinter('eslint', [
+    ...(fix ? ['--fix'] : []),
+    ...(files
+      ? // NOTE: a changed file the config ignores is not a problem to report
+        ['--no-warn-ignored', '--', ...toFileArgs(files)]
+      : ['.']),
+  ]);
 }
 
-function execImmediateStylelint({ fix }: { fix: boolean }) {
-  console.log('\n🔍 Linting SCSS with Stylelint ...');
+/** Lints {files}, or everything without them. */
+function execImmediateStylelint({
+  fix,
+  files,
+}: {
+  fix: boolean;
+  files?: string[] | undefined;
+}) {
+  if (files?.length === 0) {
+    console.log('\nNo changed SCSS files.');
+
+    return true;
+  }
+
+  console.log(
+    `\n🔍 Linting ${files ? `${formatFilesCount(files.length)} ` : 'SCSS '}with Stylelint ...`,
+  );
 
   return execImmediateLinter('stylelint', [
-    '**/*.scss',
     // NOTE: a package without styles is not an error
     '--allow-empty-input',
     ...(fix ? ['--fix'] : []),
+    ...(files ? ['--', ...toFileArgs(files)] : ['**/*.scss']),
   ]);
 }
 

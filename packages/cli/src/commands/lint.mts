@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 
+import { runtimePathById } from '../runtime/index.mjs';
 import {
   consoleColorize,
   initProcessCatchErrorLogger,
@@ -7,6 +8,7 @@ import {
 import {
   execImmediateESLint,
   execImmediateStylelint,
+  getChangedFilesToLint,
 } from './process-runner-chunks/index.mjs';
 
 const ALL_LINT_TARGETS = ['js', 'css'] as const;
@@ -24,6 +26,10 @@ function registerLintCommand(program: Command) {
       `Lint only: ${ALL_LINT_TARGETS.join(' or ')} (default: both)`,
     )
     .option('--fix', 'Fix the problems the linters can fix', false)
+    .option(
+      '--changed [base]',
+      'Lint only the files changed and not committed yet, or since a branch or a commit',
+    )
     .action((options) => {
       const exec = options.exec as LintTarget | undefined;
 
@@ -42,15 +48,31 @@ function registerLintCommand(program: Command) {
       try {
         const fix = Boolean(options.fix);
         const failedLinters: string[] = [];
+        const changedFiles = options.changed
+          ? getChangedFilesToLint({
+              base: options.changed === true ? undefined : options.changed,
+              projectPath: runtimePathById.root,
+            })
+          : null;
+
+        if (options.changed && !changedFiles) {
+          console.log(
+            '\nLinting everything: the linters’ settings or versions changed, or very many files.',
+          );
+        }
 
         // NOTE: every linter runs, even after one failed — one run shows all
         // the problems
         if (!exec || exec === 'js') {
-          if (!execImmediateESLint({ fix })) failedLinters.push('ESLint');
+          if (!execImmediateESLint({ fix, files: changedFiles?.js })) {
+            failedLinters.push('ESLint');
+          }
         }
 
         if (!exec || exec === 'css') {
-          if (!execImmediateStylelint({ fix })) failedLinters.push('Stylelint');
+          if (!execImmediateStylelint({ fix, files: changedFiles?.scss })) {
+            failedLinters.push('Stylelint');
+          }
         }
 
         if (failedLinters.length > 0) {

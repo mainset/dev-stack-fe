@@ -40,6 +40,10 @@ function registerTestCommand(program: Command) {
       false,
     )
     .option(
+      '--changed [base]',
+      'Only the tests that import a file changed and not committed yet, or since a branch or a commit (not e2e)',
+    )
+    .option(
       '--install-browsers',
       'Download the browser e2e tests use, then run them (e2e only)',
       false,
@@ -55,8 +59,13 @@ function registerTestCommand(program: Command) {
         );
       }
 
-      if (exec === 'e2e' && (options.watch || options.coverage)) {
-        exitWithUsageError('--watch and --coverage are not for e2e tests');
+      if (
+        exec === 'e2e' &&
+        (options.watch || options.coverage || options.changed)
+      ) {
+        exitWithUsageError(
+          '--watch, --coverage and --changed are not for e2e tests',
+        );
       }
 
       if (exec !== 'e2e' && options.installBrowsers) {
@@ -78,6 +87,7 @@ function registerTestCommand(program: Command) {
                 configPath: options.config,
                 watch: options.watch,
                 coverage: options.coverage,
+                changed: options.changed,
                 runnerArgs,
               });
 

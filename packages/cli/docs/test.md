@@ -10,6 +10,9 @@ ms-cli test --watch              # again on every change
 ms-cli test --coverage           # and which lines the tests cover
 ms-cli test sessions             # only the files with "sessions" in their path
 ms-cli test -t "signs in"        # only the tests with that name
+
+ms-cli test --changed              # only the tests of the files you haven't committed yet
+ms-cli test --changed origin/main  # only the tests of the files your branch changed
 ```
 
 Run it in a package to test that package, or in the repository's root to test
@@ -20,6 +23,7 @@ all of them at once, with one coverage report.
 | `-e, --exec <type>`   | `unit`, `integration` or `e2e`. Default: unit and integration                                               |
 | `-w, --watch`         | Run again on every change. Not for e2e                                                                      |
 | `--coverage`          | Write the coverage report. Not for e2e                                                                      |
+| `--changed [base]`    | Run only the tests of changed files: not committed yet, or since a branch or a commit. Not for e2e          |
 | `-c, --config <path>` | Use this config file                                                                                        |
 | `--install-browsers`  | Download the browser first. Only with `--exec e2e`                                                          |
 | anything else         | Given to [Vitest](https://vitest.dev/guide/cli) or [Playwright](https://playwright.dev/docs/test-cli) as is |
@@ -111,6 +115,24 @@ export default mergeConfig(
 The CLI looks for it in the current folder, then in each parent up to the
 repository's root. One file in the root sets up every package.
 
+## Only the tests of changed files
+
+`--changed` follows the imports: it runs every test that loads a changed file,
+also through another package of the repository. A test can't be found this way
+when it uses the file without importing it: an SQL script, a fixture it reads, a
+program it starts. So:
+
+- Every test runs after a change in a `package.json`, the lockfile or the Vitest
+  config. A project adds its own files to that list in its `vitest.config.mts`,
+  e.g. `forceRerunTriggers: ['**/deploy/postgres/**']` under `test`.
+- Run everything on `main`, and `--changed` on pull requests.
+
+It fails when Git doesn't know the base. A CI checkout usually has only the last
+commit, so fetch more first (`fetch-depth` of `actions/checkout`).
+
+To test whole packages instead, with those that use them:
+`pnpm --filter "...[origin/main]" test`.
+
 ## e2e tests
 
 An e2e test uses the product as its users do: in a browser, or through its API.
@@ -179,15 +201,18 @@ Vitest can't see the tests of Node's own runner, so a file that imports
 keeps working:
 
 ```ts
-// before
-// after
+import { after, before, describe, it } from 'node:test';
+```
+
+becomes
+
+```ts
 import {
   afterAll as after,
   beforeAll as before,
   describe,
   it,
 } from '@mainset/cli/test';
-import { after, before, describe, it } from 'node:test';
 ```
 
 Two things differ:
