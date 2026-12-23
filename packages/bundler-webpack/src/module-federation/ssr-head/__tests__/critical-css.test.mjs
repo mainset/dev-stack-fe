@@ -1,12 +1,7 @@
-// Run against the build (`pnpm build && pnpm test`): Node's own test runner,
-// on the files the package publishes.
+import { describe, it } from '@mainset/cli/test';
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 
-import {
-  extractCriticalCss,
-  inlineCriticalCss,
-} from '../dist/esm/module-federation/ssr-head/index.mjs';
+import { extractCriticalCss, inlineCriticalCss } from '../index.mts';
 
 const page = (classNames, extra = '') =>
   `<html><body><div class="${classNames}"${extra}></div></body></html>`;

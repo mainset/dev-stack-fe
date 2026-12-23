@@ -4,5 +4,11 @@
     // TODO: review possibility to move into {common} config
     "target": "es2017"
   },
-  "exclude": ["./src/commands/init/templates/**/*"]
+  // NOTE: replaces the preset's list, so it repeats it
+  "exclude": [
+    "./dist",
+    "./e2e",
+    "./src/**/__tests__",
+    "./src/commands/init/templates/**/*"
+  ]
 }

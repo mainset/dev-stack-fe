@@ -1,19 +1,19 @@
-// Run against the build (`pnpm build && pnpm test`): real render processes,
-// with a fake SSR server (fixtures/fake-render-server.mjs) instead of an app.
+// Real render processes, with a fake SSR server (fixtures/fake-render-server.mjs)
+// instead of an app. They run the built files: `pnpm build` comes first.
+import { afterAll as after, describe, it } from '@mainset/cli/test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import net from 'node:net';
-import { after, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { RenderProcess } from '../dist/esm/services/ssr-dev-server/render-process.mjs';
+import { RenderProcess } from '../render-process.mts';
 
-const FAKE_SERVER = new URL(
-  './fixtures/fake-render-server.mjs',
-  import.meta.url,
-).pathname;
+const FAKE_SERVER = fileURLToPath(
+  new URL('./fixtures/fake-render-server.mjs', import.meta.url),
+);
 
 const started = [];
 
@@ -153,8 +153,9 @@ describe('RenderProcess', () => {
       process.execPath,
       [
         '--inspect=127.0.0.1:0',
-        new URL('./fixtures/start-render-process.mjs', import.meta.url)
-          .pathname,
+        fileURLToPath(
+          new URL('./fixtures/start-render-process.mjs', import.meta.url),
+        ),
       ],
       {
         env: {

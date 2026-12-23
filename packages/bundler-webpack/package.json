@@ -36,7 +36,7 @@
   "scripts": {
     "build": "ms-cli source-code --exec compile",
     "dev": "cross-env NODE_ENV=development ms-cli source-code --exec watch",
-    "test": "node --test \"test/**/*.test.mjs\""
+    "test": "ms-cli test"
   },
   "dependencies": {
     "@babel/cli": "^8.1.8",

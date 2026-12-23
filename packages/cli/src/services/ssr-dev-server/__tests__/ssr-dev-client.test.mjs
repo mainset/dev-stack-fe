@@ -1,11 +1,11 @@
-// Run against the build (`pnpm build && pnpm test`): the browser script that
+// The browser script that
 // reloads a page once the dev server serves a newer build, run as is against
 // a fake DOM.
+import { describe, it } from '@mainset/cli/test';
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import vm from 'node:vm';
 
-import { DEV_CLIENT_SCRIPT } from '../dist/esm/services/ssr-dev-server/dev-events.mjs';
+import { DEV_CLIENT_SCRIPT } from '../dev-events.mts';
 
 /** Runs the script in a page rendered by {pageGeneration}. */
 function loadPage({ pageGeneration = 'g1', visibilityState = 'visible' } = {}) {

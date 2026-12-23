@@ -5,7 +5,7 @@
 // Behaviors: `listen`, `exit-early`, `crash-after:<ms>`.
 import http from 'node:http';
 
-import { ssrDevRender } from '../../dist/esm/services/ssr-server/ssr-dev-render.mjs';
+import { ssrDevRender } from '../../../../../dist/esm/services/ssr-server/ssr-dev-render.mjs';
 
 const behavior = process.argv[process.argv.indexOf('--ssrServerConfig') + 1];
 

@@ -1,7 +1,5 @@
-// Run against the build (`pnpm build && pnpm test`): Node's own test runner,
-// on the files the package publishes.
+import { describe, it } from '@mainset/cli/test';
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 
 import {
   buildKeyToStart,
@@ -11,7 +9,7 @@ import {
   describeStartRetry,
   isStartedProcessCurrent,
   parseInspectAddress,
-} from '../dist/esm/services/ssr-dev-server/ssr-dev-state.mjs';
+} from '../ssr-dev-state.mts';
 
 const built = (hash) => ({ phase: 'built', hash });
 

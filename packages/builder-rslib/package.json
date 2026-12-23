@@ -27,7 +27,8 @@
   },
   "scripts": {
     "build": "ms-cli source-code --exec compile",
-    "dev": "cross-env NODE_ENV=development ms-cli source-code --exec watch"
+    "dev": "cross-env NODE_ENV=development ms-cli source-code --exec watch",
+    "test": "ms-cli test"
   },
   "dependencies": {
     "@rsbuild/plugin-react": "^2.1.1",

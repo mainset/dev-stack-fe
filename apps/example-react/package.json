@@ -9,7 +9,8 @@
     "build:csr": "ms-cli web-app --exec build --serveMode csr",
     "serve": "ms-cli web-app --exec serve-static",
     "serve:csr": "ms-cli web-app --exec serve-static --serveMode csr",
-    "lint": "ms-cli lint"
+    "lint": "ms-cli lint",
+    "test": "ms-cli test"
   },
   "dependencies": {
     "react": "^19.3.1",

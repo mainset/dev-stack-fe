@@ -8,7 +8,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mainset/dev-stack-fe.git"
+    "url": "https://github.com/mainset/dev-stack-fe.git",
+    "directory": "packages/cli"
   },
   "license": "CC-BY-NC-4.0",
   "author": "yevhen uzhva",
@@ -26,6 +27,22 @@
     "./process-env-type": "./dist/types/@types/process.env.d.ts",
     "./ssr-server": {
       "types": "./dist/types/services/ssr-server/index.d.mts"
+    },
+    "./test": {
+      "types": "./dist/types/testing/test.d.mts",
+      "default": "./dist/esm/testing/test.mjs"
+    },
+    "./vitest": {
+      "types": "./dist/types/testing/vitest.config.d.mts",
+      "default": "./dist/esm/testing/vitest.config.mjs"
+    },
+    "./e2e": {
+      "types": "./dist/types/testing/e2e.d.mts",
+      "default": "./dist/esm/testing/e2e.mjs"
+    },
+    "./playwright": {
+      "types": "./dist/types/testing/playwright.config.d.mts",
+      "default": "./dist/esm/testing/playwright.config.mjs"
     }
   },
   "bin": {
@@ -36,8 +53,8 @@
     "build": "npm run purge:dist && npm run build:source",
     "dev": "cross-env NODE_ENV=development npm run build && node ./dist/esm/mainset-cli.mjs source-code --exec watch",
     "purge:dist": "rm -rf ./dist",
-    "test": "node --test \"test/*.test.mjs\"",
-    "test:e2e": "node --test \"test/e2e/*.e2e.mjs\""
+    "test": "node ./dist/esm/mainset-cli.mjs test",
+    "test:e2e": "node ./dist/esm/mainset-cli.mjs test --exec e2e"
   },
   "dependencies": {
     "@dotenvx/dotenvx": "^2.38.2",
@@ -46,6 +63,13 @@
     "cross-env": "^10.1.0",
     "express": "^5.3.0",
     "http-proxy-middleware": "^4.2.2"
+  },
+  "optionalDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "devDependencies": {
     "@mainset/dev-stack-fe": "workspace:^",
