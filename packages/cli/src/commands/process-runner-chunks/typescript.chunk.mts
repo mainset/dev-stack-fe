@@ -1,3 +1,4 @@
+import { spawnSync } from 'child_process';
 import path from 'path';
 
 import {
@@ -30,6 +31,22 @@ function getTscCLICommandPath() {
 interface TypeScriptCompileParams {
   tscCLICommandPath: string;
   configPath: string;
+}
+
+/** Whether the config, with those it extends, has {noEmit}. */
+function isTypeScriptCheckOnlyConfig({
+  tscCLICommandPath,
+  configPath,
+}: TypeScriptCompileParams) {
+  const { stdout } = spawnSync(
+    process.execPath,
+    [tscCLICommandPath, '--showConfig', '--project', configPath],
+    { encoding: 'utf8' },
+  );
+
+  // NOTE: not parsed: a config TypeScript can't read gives its errors here, and the
+  // compilation reports them
+  return /"noEmit": true/u.test(stdout);
 }
 
 // Source code
@@ -95,6 +112,7 @@ export {
   execImmediateTypeScriptCompileSourceCode,
   execImmediateTypeScriptCompileTypeOnly,
   getTscCLICommandPath,
+  isTypeScriptCheckOnlyConfig,
   runStreamingTypeScriptCompileSourceCode,
   runStreamingTypeScriptCompileTypeOnly,
 };

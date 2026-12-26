@@ -226,6 +226,24 @@ describe.concurrent(
       expect(output).toMatch(/Test Files +1 passed \(1\)/u);
     });
 
+    it("takes a filter beside what isn't committed yet", async () => {
+      const projectPath = createProject(files);
+      writeFiles(projectPath, {
+        'src/a.ts': 'export const a = 2;\n',
+        'src/b.ts': 'export const b = 2;\n',
+      });
+
+      const { status, output } = await runCLI(
+        projectPath,
+        'test',
+        'a.test',
+        '--changed',
+      );
+
+      expect(status).toBe(0);
+      expect(output).toMatch(/Test Files +1 passed \(1\)/u);
+    });
+
     it('runs every test after a change of the lockfile', async () => {
       const projectPath = createProject(files);
       commit(projectPath, { 'pnpm-lock.yaml': 'changed: true\n' });
