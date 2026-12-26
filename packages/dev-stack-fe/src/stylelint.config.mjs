@@ -25,7 +25,15 @@ const mainsetStylelintConfig = {
         '/color$/',
       ],
       {
-        ignoreValues: ['inherit', 'transparent', 'currentColor', 'none'],
+        // NOTE: the standard config accepts only {currentcolor}; the other
+        // spelling is for projects that turned its {value-keyword-case} off
+        ignoreValues: [
+          'inherit',
+          'transparent',
+          'currentcolor',
+          'currentColor',
+          'none',
+        ],
         // Optionally allow CSS custom properties (CSS variables)
         // allowCustomProperties: true,
       },

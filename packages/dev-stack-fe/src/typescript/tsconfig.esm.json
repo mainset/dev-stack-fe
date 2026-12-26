@@ -13,7 +13,7 @@
   "exclude": [
     "${configDir}/dist",
     "${configDir}/e2e",
-    "${configDir}/vitest.config.*",
+    "${configDir}/*.config.*",
     "${configDir}/src/**/__tests__"
   ]
 }
