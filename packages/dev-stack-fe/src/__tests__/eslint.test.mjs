@@ -47,6 +47,28 @@ describe('ESLint config', () => {
     ).toEqual(['prefer-object-has-own']);
   });
 
+  it('needs no `React` in a file with JSX', async () => {
+    const code = 'export const link = <a href="/">Home</a>;\n';
+
+    expect(await lint(eslintMainsetConfig, 'code.jsx', code)).toEqual([]);
+    expect(
+      await lint(
+        eslintMainsetConfig,
+        'code.jsx',
+        `import React from 'react';\n\n${code}`,
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps the rules of React to code: they crash on JSON5', async () => {
+    const config = [
+      ...eslintMainsetConfig,
+      { rules: { 'react/prop-types': 'off' } },
+    ];
+
+    expect(await lint(config, 'data.json5', '{ a: 1 }\n')).toEqual([]);
+  });
+
   it('leaves the rules of React out', async () => {
     const config = createEslintConfig({ react: false });
 
