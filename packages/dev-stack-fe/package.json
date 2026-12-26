@@ -8,14 +8,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mainset/dev-stack-fe.git"
+    "url": "https://github.com/mainset/dev-stack-fe.git",
+    "directory": "packages/dev-stack-fe"
   },
   "license": "CC-BY-NC-4.0",
   "author": "yevhen uzhva",
   "type": "module",
   "sideEffects": false,
   "files": [
-    "src"
+    "src",
+    "!src/**/__tests__"
   ],
   "exports": {
     "./tsconfig--esm": "./src/typescript/tsconfig.esm.json",
@@ -26,7 +28,8 @@
     "./stylelint": "./src/stylelint.config.mjs",
     "./prettier": "./src/prettier.config.mjs",
     "./lint-staged": "./src/lint-staged.config.mjs",
-    "./commitlint": "./src/commitlint.config.mjs"
+    "./commitlint": "./src/commitlint.config.mjs",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@commitlint/config-conventional": "^21.3.0",

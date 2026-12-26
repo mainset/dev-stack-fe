@@ -8,7 +8,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mainset/dev-stack-fe.git"
+    "url": "https://github.com/mainset/dev-stack-fe.git",
+    "directory": "packages/bundler-webpack"
   },
   "license": "CC-BY-NC-4.0",
   "author": "yevhen uzhva",
@@ -31,7 +32,8 @@
       "types": "./dist/types/module-federation/ssr-head/index.d.mts",
       "import": "./dist/esm/module-federation/ssr-head/index.mjs"
     },
-    "./global-types": "./src/@types/global-types.d.ts"
+    "./global-types": "./src/@types/global-types.d.ts",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "ms-cli source-code --exec compile",
