@@ -112,6 +112,9 @@ const withWebappPublicPath = (
           // NOTE: no files: the webapp's build writes the same ones, where
           // they are served from
           'asset/resource': { publicPath, emit: false },
+          // NOTE: for a rule of the project: small files inside the code, the
+          // others as above
+          asset: { publicPath, emit: false },
         },
       },
     },

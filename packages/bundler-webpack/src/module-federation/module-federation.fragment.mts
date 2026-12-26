@@ -230,7 +230,7 @@ const generateModuleFederationSSRServerWebpackConfigFragment = ({
 
   if (!fs.existsSync(SSR_SERVER_ENTRY_PATH)) {
     throw new Error(
-      `[bundler-webpack] an SSR host needs ${SSR_SERVER_ENTRY_PATH}, which imports ./ssr-server.config.mts dynamically ({webpackMode: "eager"}) — see generateModuleFederationSSRServerWebpackConfigFragment.`,
+      `[bundler-webpack] an SSR host needs ${SSR_SERVER_ENTRY_PATH}, which imports ./ssr-server.config.mjs dynamically ({webpackMode: "eager"}): the file is in "Server rendering" of @mainset/bundler-webpack/docs/module-federation.md.`,
     );
   }
 

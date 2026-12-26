@@ -13,11 +13,11 @@ import { createWebappCssRule } from './module-rules/index.mjs';
 // chunk's CSS would come before them, and lose to their rules of the same
 // specificity, which it beats everywhere else.
 // NOTE: mini-css-extract-plugin writes it into the browser's runtime as it is
-// (toString()): an arrow function (a method's text doesn't parse alone),
-// using nothing from this module's scope.
-const insertAfterEveryStylesheet = (linkTag: HTMLLinkElement) => {
+// (toString()), and nothing compiles it: only syntax of the oldest browsers, not
+// an arrow function, and nothing from this module's scope.
+function insertAfterEveryStylesheet(linkTag: HTMLLinkElement) {
   (document.body || document.head).appendChild(linkTag);
-};
+}
 
 const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
   mode: 'production',

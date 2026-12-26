@@ -81,11 +81,21 @@ describe.concurrent('a web app', { timeout: RUN__TIMEOUT_MS }, () => {
 
         export default generateEnvBasedWebpackConfig({
           output: { publicPath: 'https://cdn.example.test/app/' },
+          module: {
+            rules: [{ test: /\\.txt$/u, type: 'asset', parser: { dataUrlCondition: { maxSize: 1 } } }],
+          },
         });`,
+      'src/lazy.ts': `
+        import noteUrl from './note.txt';
+
+        export const lazyText = 'loaded lazily, ' + noteUrl;`,
+      'src/note.txt': 'a file with a rule of the project',
     });
     await buildApp(appPath);
 
     const { html, imageUrl } = await fetchServerPage(appPath);
+
+    expect(html).toMatch(/loaded lazily, https:\/\/cdn\.example\.test\/app\//u);
 
     expect(imageUrl).toMatch(
       /^https:\/\/cdn\.example\.test\/app\/assets\/images\/dot\./u,
@@ -164,7 +174,13 @@ describe.concurrent(
           { '.browserslistrc': 'chrome >= 120' },
           { '.browserslistrc': 'ie 11' },
         ].map(async (files) => {
-          const appPath = createApp({ ...APP_FILES, ...files });
+          const appPath = createApp({
+            ...APP_FILES,
+            // NOTE: a part loaded later with styles has code of its own
+            'src/lazy.ts': `import './lazy.scss'; export const lazyText = 'loaded lazily';`,
+            'src/lazy.scss': 'p { color: red; }',
+            ...files,
+          });
           await buildApp(appPath, ['--serveMode', 'csr']);
 
           return readScripts(appPath);

@@ -3,6 +3,7 @@
 import { afterAll, describe, expect, it } from '@mainset/cli/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   RUN__TIMEOUT_MS,
@@ -139,6 +140,54 @@ describe.concurrent('Module Federation', { timeout: RUN__TIMEOUT_MS }, () => {
     const host = await serveApp(hostPath);
 
     expect(await host.fetchPage('/')).toBe('the fallback');
+  });
+
+  it("gives a remote's types the name hosts ask for, in Docker too", async () => {
+    const remotePath = createApp({
+      ...createRemoteFiles(3001),
+      'config/webpack.config.mjs': `
+        import {
+          DOCKER_SAFE__MODULE_FEDERATION_CONFIG_CHUNK,
+          generateModuleFederationWebpackConfig,
+        } from '@mainset/bundler-webpack/module-federation';
+
+        export default generateModuleFederationWebpackConfig(
+          {
+            name: 'shop',
+            exposes: { './page': './src/typed.ts' },
+            pluginOptions: DOCKER_SAFE__MODULE_FEDERATION_CONFIG_CHUNK,
+          },
+          { output: { publicPath: 'https://cdn.example.test/shop/' } },
+        );`,
+      'src/typed.ts': `export const answer: number = 42;`,
+      'src/index.ts': `import('./typed');`,
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          module: 'esnext',
+          moduleResolution: 'bundler',
+          rootDir: '.',
+          types: [],
+        },
+        include: ['src/typed.ts'],
+      }),
+    });
+    // NOTE: Module Federation makes the types with the app's own TypeScript
+    fs.symlinkSync(
+      fileURLToPath(
+        new URL(
+          '../../../../dev-stack-fe/node_modules/typescript',
+          import.meta.url,
+        ),
+      ),
+      path.join(remotePath, 'node_modules/typescript'),
+      'junction',
+    );
+
+    await buildApp(remotePath);
+
+    expect(fs.readdirSync(path.join(remotePath, 'dist/public'))).toContain(
+      '@mf-types.zip',
+    );
   });
 
   it('refuses a remote with no address for the server', async () => {
