@@ -99,6 +99,12 @@ const generateModuleFederationCommonWebpackConfigFragment = ({
       // the wrong runtime, and hydration fails ("Cannot read properties of
       // undefined (reading 'call')").
       uniqueName: name,
+      // !IMPORTANT: a remote that can't be loaded is a module that throws.
+      // Without this, webpack keeps it, with no exports: from the second
+      // `import()` on, it "succeeds" and gives nothing. An SSR host started
+      // while a remote is down then answers 500 until it is restarted.
+      // Not {strictModuleErrorHandling}: that one keeps the error for good.
+      strictModuleExceptionHandling: true,
     },
   });
 
