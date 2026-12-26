@@ -2,18 +2,22 @@
 // small Git repositories made for each test, with the real linters.
 // They run the built CLI: `pnpm build` comes first.
 import { afterAll, describe, expect, it } from '@mainset/cli/test';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { text } from 'node:stream/consumers';
-import { fileURLToPath } from 'node:url';
 
-const CLI_PACKAGE_PATH = fileURLToPath(new URL('../../../', import.meta.url));
-const CLI_ENTRY_PATH = path.join(CLI_PACKAGE_PATH, 'dist/esm/mainset-cli.mjs');
-const REPOSITORY_BIN_PATH = path.join(
+import {
   CLI_PACKAGE_PATH,
-  '../../node_modules/.bin',
+  createProject as createProjectFolder,
+  linkPackages,
+  removeProjects,
+  runCLI as runCLIWithArgs,
+  writeFiles,
+} from './helpers/cli-project.mjs';
+
+const REPOSITORY_NODE_MODULES_PATH = path.join(
+  CLI_PACKAGE_PATH,
+  '../../node_modules',
 );
 
 // NOTE: each run starts a CLI, which starts a linter or Vitest
@@ -37,17 +41,6 @@ const PROJECT_FILES = {
   'src/good.js': 'export const good = 1;\n',
 };
 
-const projects: string[] = [];
-
-function writeFiles(projectPath: string, files: Record<string, string>) {
-  for (const [filePath, content] of Object.entries(files)) {
-    const absolutePath = path.join(projectPath, filePath);
-
-    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
-    fs.writeFileSync(absolutePath, content);
-  }
-}
-
 function git(projectPath: string, ...args: string[]) {
   execFileSync(
     'git',
@@ -68,64 +61,25 @@ function commit(projectPath: string, files: Record<string, string> = {}) {
 
 /** A repository with {files} on `main`, and a branch on top of it. */
 function createProject(files: Record<string, string> = {}) {
-  // NOTE: the real path: on macOS the temporary folder is behind a link
-  const projectPath = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), 'ms-cli-changed-')),
-  );
-  projects.push(projectPath);
+  const projectPath = createProjectFolder();
 
   git(projectPath, 'init', '--quiet', '--initial-branch', 'main');
   commit(projectPath, { ...PROJECT_FILES, ...files });
   git(projectPath, 'switch', '--quiet', '--create', 'branch');
 
   // As `pnpm install` does
-  fs.mkdirSync(path.join(projectPath, 'node_modules/@mainset'), {
-    recursive: true,
+  linkPackages(projectPath, {
+    '@mainset/cli': CLI_PACKAGE_PATH,
+    eslint: path.join(REPOSITORY_NODE_MODULES_PATH, 'eslint'),
+    stylelint: path.join(REPOSITORY_NODE_MODULES_PATH, 'stylelint'),
   });
-  fs.symlinkSync(
-    CLI_PACKAGE_PATH,
-    path.join(projectPath, 'node_modules/@mainset/cli'),
-    'junction',
-  );
-  fs.symlinkSync(
-    REPOSITORY_BIN_PATH,
-    path.join(projectPath, 'node_modules/.bin'),
-    'junction',
-  );
 
   return projectPath;
 }
 
-async function runCLI(cwd: string, ...args: string[]) {
-  // NOTE: not this run's own kind, nor its {NODE_ENV}
-  const env: Record<string, string | undefined> = {
-    ...process.env,
-    NO_COLOR: '1',
-  };
-  delete env.MS_CLI__TEST_KIND;
-  delete env.NODE_ENV;
+const runCLI = (cwd: string, ...args: string[]) => runCLIWithArgs(cwd, args);
 
-  const child = spawn(process.execPath, [CLI_ENTRY_PATH, ...args], {
-    cwd,
-    env: env as NodeJS.ProcessEnv,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const [status, stdout, stderr] = await Promise.all([
-    new Promise<number | null>((resolve) => {
-      child.on('close', resolve);
-    }),
-    text(child.stdout),
-    text(child.stderr),
-  ]);
-
-  return { status, output: `${stdout}${stderr}` };
-}
-
-afterAll(() => {
-  for (const projectPath of projects) {
-    fs.rmSync(projectPath, { recursive: true, force: true });
-  }
-});
+afterAll(removeProjects);
 
 // NOTE: each test waits for processes of its own, so they wait together
 describe.concurrent(
@@ -219,15 +173,10 @@ describe.concurrent(
         'packages/a/index.js': 'export const a = 2;\n',
         'src/new.js': BAD_JS,
       });
-      const packagePath = path.join(projectPath, 'packages/a');
-      fs.symlinkSync(
-        path.join(projectPath, 'node_modules'),
-        path.join(packagePath, 'node_modules'),
-        'junction',
-      );
 
+      // NOTE: the linters are installed at the repository's root only
       const { status, output } = await runCLI(
-        packagePath,
+        path.join(projectPath, 'packages/a'),
         'lint',
         '--changed',
         'main',

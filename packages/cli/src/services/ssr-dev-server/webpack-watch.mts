@@ -7,12 +7,12 @@
 // to settle, reject a half-written bundle, retry after the next write. The
 // compiler's own hooks say it outright: {invalid} as soon as a source file
 // changes, and the watch callback once every file of the build is emitted.
-import fs from 'fs';
-import { createRequire } from 'module';
-import path from 'path';
 import { pathToFileURL } from 'url';
 
-import { runtimePathById } from '../../runtime/index.mjs';
+import {
+  resolveHostPackagePath,
+  resolveModuleFromPackage,
+} from '../../runtime/index.mjs';
 
 // The part of webpack's Node API used here, typed locally: the CLI doesn't
 // depend on webpack, the app's @mainset/bundler-webpack brings it.
@@ -59,38 +59,12 @@ const PLUGIN_NAME = 'MainsetSSRDevServer';
 
 // NOTE: the copy @mainset/bundler-webpack depends on — the one its configs and
 // plugins are written against, and the one its `webpack` bin (used by
-// `build`) runs. Found by walking up from the app, as Node's resolution does:
-// the package can be hoisted to a monorepo's root.
-function resolveBundlerWebpackPath(): string {
-  const bundlerPackageName = '@mainset/bundler-webpack';
-
-  for (
-    let directory = runtimePathById.root;
-    ;
-    directory = path.dirname(directory)
-  ) {
-    const bundlerPackageJsonPath = path.join(
-      directory,
-      'node_modules',
-      bundlerPackageName,
-      'package.json',
-    );
-
-    if (fs.existsSync(bundlerPackageJsonPath)) {
-      // NOTE: real path — under pnpm, webpack sits next to the package's
-      // real folder, not next to the symlink
-      return createRequire(fs.realpathSync(bundlerPackageJsonPath)).resolve(
-        'webpack',
-      );
-    }
-
-    if (path.dirname(directory) === directory) {
-      throw new Error(
-        `[mainset cli][ssr-dev-server] ${bundlerPackageName} is not installed: the SSR dev server compiles with its webpack.`,
-      );
-    }
-  }
-}
+// `build`) runs.
+const resolveBundlerWebpackPath = () =>
+  resolveModuleFromPackage(
+    resolveHostPackagePath('@mainset/bundler-webpack'),
+    'webpack',
+  );
 
 // NOTE: what webpack-cli accepts as a config module: an object, an array, a
 // function of (env, argv), or a promise of any of them.

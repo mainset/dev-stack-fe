@@ -1,16 +1,19 @@
-import { spawnSync } from 'child_process';
 import fs from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { runtimePathById } from '../../runtime/index.mjs';
+import {
+  resolvePackageBinPath,
+  runtimePathById,
+} from '../../runtime/index.mjs';
 import type { TestKind } from '../../testing/test-kind.mjs';
 import {
   IGNORED_FOLDERS_GLOBS,
   INTEGRATION_TEST_FILES_GLOB,
   TEST_FILES_GLOB,
 } from '../../testing/test-kind.mjs';
+import { runNodeScript } from '../../utils/index.mjs';
 
 const CONFIG_FILE_EXTENSIONS = ['mts', 'ts', 'mjs', 'js'];
 
@@ -41,45 +44,15 @@ function getTestToolEntryPath(
   const requireFromCLI = createRequire(import.meta.url);
 
   try {
-    const packageJsonPath = requireFromCLI.resolve(
-      `${packageName}/package.json`,
+    return resolvePackageBinPath(
+      path.dirname(requireFromCLI.resolve(`${packageName}/package.json`)),
+      binName,
     );
-    const { bin } = requireFromCLI(packageJsonPath) as {
-      bin: Record<string, string>;
-    };
-
-    return path.join(path.dirname(packageJsonPath), bin[binName]!);
   } catch {
     throw new Error(
       `"${packageName}" is not installed. It comes with @mainset/cli as an optional dependency: install again without "--no-optional" / "--omit=optional".`,
     );
   }
-}
-
-/** Runs a test tool to its end and returns whether it passed. */
-function execImmediateTestTool(
-  toolEntryPath: string,
-  args: string[],
-  env: Record<string, string>,
-) {
-  // NOTE: Node runs the tool's JS entry itself, with no shell in between: the
-  // arguments (a test name with spaces, a glob) arrive as they are
-  const { status, error } = spawnSync(
-    process.execPath,
-    [toolEntryPath, ...args],
-    {
-      stdio: 'inherit',
-      // NOTE: {NODE_ENV} "test" is not one of {NodeEnv}: nothing is built or
-      // served in it, only the test tools get it
-      env: { ...process.env, ...env } as NodeJS.ProcessEnv,
-    },
-  );
-
-  if (error) {
-    throw error;
-  }
-
-  return status === 0;
 }
 
 /**
@@ -159,7 +132,7 @@ function execImmediateVitest({
     return true;
   }
 
-  return execImmediateTestTool(
+  return runNodeScript(
     getTestToolEntryPath('vitest', 'vitest'),
     [
       watch ? 'watch' : 'run',
@@ -176,10 +149,13 @@ function execImmediateVitest({
       ...runnerArgs,
     ],
     {
-      // NOTE: always, whatever the shell has: React's production build has no
-      // {act}, which component tests need
-      NODE_ENV: 'test',
-      ...(testKind && { MS_CLI__TEST_KIND: testKind }),
+      env: {
+        // NOTE: always, whatever the shell has: React's production build has no
+        // {act}, which component tests need. "test" is not one of {NodeEnv}:
+        // nothing is built or served in it, only the test tools get it.
+        NODE_ENV: 'test',
+        ...(testKind && { MS_CLI__TEST_KIND: testKind }),
+      },
     },
   );
 }
@@ -219,18 +195,14 @@ function execImmediatePlaywright({
   if (installBrowsers) {
     console.log('\n🌐 Installing the browser for e2e tests ...');
 
-    const isInstalled = execImmediateTestTool(
-      playwrightEntryPath,
-      [
-        'install',
-        // NOTE: the system libraries need root, which only a CI runner gives
-        ...(process.env.CI && process.platform === 'linux'
-          ? ['--with-deps']
-          : []),
-        'chromium',
-      ],
-      {},
-    );
+    const isInstalled = runNodeScript(playwrightEntryPath, [
+      'install',
+      // NOTE: the system libraries need root, which only a CI runner gives
+      ...(process.env.CI && process.platform === 'linux'
+        ? ['--with-deps']
+        : []),
+      'chromium',
+    ]);
 
     if (!isInstalled) {
       return false;
@@ -255,10 +227,10 @@ function execImmediatePlaywright({
   // NOTE: every folder runs, even after one failed
   return runs
     .map((run) =>
-      execImmediateTestTool(
+      runNodeScript(
         playwrightEntryPath,
         ['test', '--config', run.configPath, ...runnerArgs],
-        run.env,
+        { env: run.env },
       ),
     )
     .every(Boolean);

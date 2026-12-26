@@ -1,53 +1,33 @@
-import { spawnSync } from 'child_process';
+import {
+  findPackagePath,
+  resolvePackageBinPath,
+} from '../../runtime/index.mjs';
+import { runNodeScript } from '../../utils/index.mjs';
 
-import { resolveHostPackageBinForCLICommandPath } from '../../runtime/index.mjs';
+type LinterName = 'eslint' | 'stylelint';
 
 // NOTE: {eslint} and {stylelint} are the project's own — peerDependencies of
-// @mainset/dev-stack-fe, which `ms-cli init` installs into the project
-function getLinterCLICommandPath(cliCommandName: 'eslint' | 'stylelint') {
-  try {
-    return resolveHostPackageBinForCLICommandPath(
-      '@mainset/dev-stack-fe',
-      cliCommandName,
-    );
-  } catch {
+// @mainset/dev-stack-fe, which `ms-cli init` installs into the project. Under
+// pnpm, one the project doesn't list itself is only next to dev-stack-fe.
+function getLinterCLICommandPath(linterName: LinterName) {
+  const devStackPackagePath = findPackagePath('@mainset/dev-stack-fe');
+  const linterPackagePath =
+    findPackagePath(linterName) ??
+    (devStackPackagePath && findPackagePath(linterName, devStackPackagePath));
+
+  if (!linterPackagePath) {
     throw new Error(
-      `"${cliCommandName}" is not installed — add it to the project's devDependencies.`,
+      `"${linterName}" is not installed — add it to the project's devDependencies.`,
     );
   }
+
+  return resolvePackageBinPath(linterPackagePath, linterName);
 }
 
-/**
- * Runs a linter to its end and returns whether it passed. Unlike
- * {execImmediateCommand}, a failed run doesn't exit the process, so the
- * next linter still runs and reports its problems too.
- */
-function execImmediateLinter(
-  cliCommandName: 'eslint' | 'stylelint',
-  args: string[],
-) {
-  // NOTE: no POSIX shell — the arguments reach the linter as they are, so the
-  // linter expands `**/*.scss` itself (sh would expand it first, and without
-  // `globstar` it reads `**` as `*`). Windows still needs one, cmd: that's
-  // what runs the {.cmd} launcher in node_modules/.bin, and cmd expands no
-  // globs, so the same holds there.
-  const { status, error } = spawnSync(
-    getLinterCLICommandPath(cliCommandName),
-    args,
-    { stdio: 'inherit', shell: process.platform === 'win32' },
-  );
-
-  if (error) {
-    throw error;
-  }
-
-  return status === 0;
-}
-
-// NOTE: cmd reads the arguments on Windows (see above): the quotes keep a name
-// with a space or an `&` in one piece. A name there never holds a quote.
-const toFileArgs = (files: string[]) =>
-  process.platform === 'win32' ? files.map((file) => `"${file}"`) : files;
+// NOTE: a failed run doesn't end the process, so the next linter still runs
+// and reports its problems too
+const execImmediateLinter = (linterName: LinterName, args: string[]) =>
+  runNodeScript(getLinterCLICommandPath(linterName), args);
 
 const formatFilesCount = (count: number) =>
   `${count} changed ${count === 1 ? 'file' : 'files'}`;
@@ -74,7 +54,7 @@ function execImmediateESLint({
     ...(fix ? ['--fix'] : []),
     ...(files
       ? // NOTE: a changed file the config ignores is not a problem to report
-        ['--no-warn-ignored', '--', ...toFileArgs(files)]
+        ['--no-warn-ignored', '--', ...files]
       : ['.']),
   ]);
 }
@@ -101,7 +81,7 @@ function execImmediateStylelint({
     // NOTE: a package without styles is not an error
     '--allow-empty-input',
     ...(fix ? ['--fix'] : []),
-    ...(files ? ['--', ...toFileArgs(files)] : ['**/*.scss']),
+    ...(files ? ['--', ...files] : ['**/*.scss']),
   ]);
 }
 

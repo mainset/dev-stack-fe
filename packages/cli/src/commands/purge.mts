@@ -1,16 +1,31 @@
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import fs from 'fs';
 import path from 'path';
 
 import { runtimePathById } from '../runtime/index.mjs';
-import {
-  consoleColorize,
-  initProcessCatchErrorLogger,
-} from '../utils/index.mjs';
+import { initProcessCatchErrorLogger } from '../utils/index.mjs';
 
 const ALL_PURGE_TARGETS = ['node_modules', 'dist'] as const;
 
 type PurgeTarget = (typeof ALL_PURGE_TARGETS)[number];
+
+function parsePurgeTargets(value: string): PurgeTarget[] {
+  const targets = value
+    .split(',')
+    .map((target) => target.trim())
+    .filter(Boolean) as PurgeTarget[];
+
+  if (
+    targets.length === 0 ||
+    targets.some((target) => !ALL_PURGE_TARGETS.includes(target))
+  ) {
+    throw new InvalidArgumentError(
+      `Allowed choices are ${ALL_PURGE_TARGETS.join(', ')}.`,
+    );
+  }
+
+  return targets;
+}
 
 /**
  * Walks the workspace tree collecting folders matching the requested targets.
@@ -70,33 +85,13 @@ function registerPurgeCommand(program: Command) {
     .option(
       '-t, --target <types>',
       `Comma-separated targets to purge: ${ALL_PURGE_TARGETS.join(', ')} (default: all)`,
+      parsePurgeTargets,
     )
-    .action((options) => {
+    .action(({ target }: { target?: PurgeTarget[] }) => {
       console.log('\n🏗️  [mainset cli] purge');
 
       try {
-        const targets = (
-          options.target
-            ? options.target
-                .split(',')
-                .map((target: string) => target.trim())
-                .filter(Boolean)
-            : ALL_PURGE_TARGETS
-        ) as PurgeTarget[];
-
-        const invalidTargets = targets.filter(
-          (target) => !ALL_PURGE_TARGETS.includes(target),
-        );
-
-        if (invalidTargets.length > 0) {
-          console.error(
-            consoleColorize(
-              'BRIGHT_YELLOW',
-              `[mainset cli][purge] Unknown target(s): "${invalidTargets.join(', ')}". Valid targets: ${ALL_PURGE_TARGETS.join(', ')}`,
-            ),
-          );
-          process.exit(1);
-        }
+        const targets = target ?? [...ALL_PURGE_TARGETS];
 
         console.log(
           `🧹 Purging ${targets.join(' and ')} folders in "${runtimePathById.root}" ...\n`,

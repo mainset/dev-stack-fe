@@ -3,6 +3,10 @@ export type { NodeEnv } from './constants.mjs';
 export { parseCliOptions } from './parse-cli-options.mjs';
 export { runtimePathById } from './path.mjs';
 export {
+  findPackagePath,
   resolveHostPackageBinForCLICommandPath,
   resolveHostPackageNodeModulesPath,
+  resolveHostPackagePath,
+  resolveModuleFromPackage,
+  resolvePackageBinPath,
 } from './resolve-host-package.mjs';
