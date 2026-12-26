@@ -20,6 +20,7 @@
     "lint:js": "eslint .",
     "lint:css": "stylelint \"**/*.scss\"",
     "test": "node ./packages/cli/dist/esm/mainset-cli.mjs test",
+    "test:changed": "node ./packages/cli/dist/esm/mainset-cli.mjs test --changed origin/main --coverage --coverage.thresholds.perFile --coverage.thresholds.lines=95 --coverage.thresholds.branches=95",
     "ci:preinstall": "./scripts/packages-scripts.sh preinstall",
     "ci:prebuild": "./scripts/packages-scripts.sh prebuild",
     "setup:initial": "./scripts/packages-scripts.sh setup_initial",
