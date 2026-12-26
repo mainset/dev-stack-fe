@@ -17,14 +17,28 @@ permissions:
   contents: read
 
 jobs:
+  # NOTE: the steps are here, not in the shared workflow of `pipeliner`: that
+  # repository is private, and a public one can't use its workflows
   check:
-    uses: mainset/pipeliner/.github/workflows/check-pull-request.yml@v1
-    with:
-      # NOTE: many of the CLI's tests run its built files, which --changed can't
-      # trace back to a change in the sources
-      only-changed: false
-      # NOTE: the CLI first: installing links its `ms-cli` into every package
-      install-command: pnpm run ci:preinstall && pnpm install --frozen-lockfile
-      build-command: pnpm run ci:prebuild && pnpm run build:packages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-and-cache-dependencies
+
+      # NOTE: before the tests: many of the CLI's run its built files
+      - uses: ./.github/actions/build-packages
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Unit and integration tests
+        run: pnpm test
+
       # The CLI's dev server, no browser
-      e2e-command: pnpm --filter @mainset/cli test:e2e
+      - name: E2e tests
+        run: pnpm --filter @mainset/cli test:e2e
