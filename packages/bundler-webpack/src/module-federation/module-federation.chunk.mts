@@ -76,16 +76,16 @@ const WATCH_OPTIONS__MODULE_FEDERATION__WEBPACK_CONFIG_CHUNK: Configuration = {
 // Docker on macOS/Windows: bind-mount file sharing doesn't propagate native fs
 // events reliably, so webpack falls back to polling and can't tell "my own
 // generated output changed" from a real edit.
-// - dts: the default types folder ({@mf-types}) lands in the app root — the
-//   bind mount. Redirected into node_modules, which Docker setups usually
-//   mask with an anonymous volume.
+// - dts: a host downloads its remotes' types to {@mf-types} in the app root —
+//   the bind mount. Redirected into node_modules, which Docker setups usually
+//   mask with an anonymous volume. Not the types a remote generates: those are
+//   in {dist}, which is not watched, and hosts ask for them by that name.
 // - dev: "hot types reload" hardcodes its output to {<app root>/.dev-server}
 //   (no option to move it), so it is turned off. Live reload of the remote's
 //   code is unaffected.
 const DOCKER_SAFE__MODULE_FEDERATION_CONFIG_CHUNK: Partial<ModuleFederationPluginOptions> =
   {
     dts: {
-      generateTypes: { typesFolder: 'node_modules/.mf-types' },
       consumeTypes: { typesFolder: 'node_modules/.mf-types' },
     },
     dev: { disableHotTypesReload: true },
