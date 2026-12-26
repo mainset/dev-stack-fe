@@ -208,6 +208,35 @@ describe('ms-cli init', { timeout: RUN__TIMEOUT_MS }, () => {
     expect(readConfig()).not.toBe('// mine');
   });
 
+  it('says how to turn on the Git hooks, unless something does', async () => {
+    const hint = 'npm pkg set scripts.prepare=husky';
+    const args = ['init', '--mode', 'config'];
+
+    expect((await runCLI(createProject(), args)).output).toContain(hint);
+    expect(
+      (
+        await runCLI(
+          createProject({
+            'package.json': JSON.stringify({ scripts: { prepare: 'husky' } }),
+          }),
+          args,
+        )
+      ).output,
+    ).not.toContain(hint);
+  });
+
+  it("never writes over the project's instructions for AI agents", async () => {
+    const projectPath = createProject({ 'AGENTS.md': '# Ours' });
+    const readInstructions = (fileName: string) =>
+      fs.readFileSync(path.join(projectPath, fileName), 'utf8');
+
+    const { output } = await runCLI(projectPath, ['init', '--mode', 'config']);
+
+    expect(output).toContain('Kept as they are: AGENTS.md');
+    expect(readInstructions('AGENTS.md')).toBe('# Ours');
+    expect(readInstructions('CLAUDE.md')).toBe('@AGENTS.md\n');
+  });
+
   // NOTE: on Windows a command on the PATH is a {.cmd} file
   it.skipIf(process.platform === 'win32').each([0, 1])(
     'installs without asking, and exits as the package manager does: %d',

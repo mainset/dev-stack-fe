@@ -35,6 +35,21 @@ function initApplication(appName: string | undefined, options: InitOptions) {
   console.log(`\n✅ Application "${appName}" initialized successfully.\n`);
 }
 
+// NOTE: Git doesn't run the hooks in {.husky} until husky has set them up, and
+// says nothing about it: a wrong commit message would pass
+function printGitHooksCommand(targetPath: string) {
+  const packageJsonPath = path.join(targetPath, 'package.json');
+  const { scripts } = fs.existsSync(packageJsonPath)
+    ? JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'))
+    : {};
+
+  if (!scripts?.prepare) {
+    console.log(
+      '\nTurn on the Git hooks, once husky is installed:\n\n  npm pkg set scripts.prepare=husky && npm run prepare\n',
+    );
+  }
+}
+
 async function initConfiguration(
   folderName: string | undefined,
   options: InitOptions,
@@ -54,6 +69,8 @@ async function initConfiguration(
   console.log('\n✅ Configuration initialized successfully.\n');
 
   await installConfigPackages(targetPath, options);
+
+  printGitHooksCommand(targetPath);
 }
 
 const INIT__BY_MODE = {
