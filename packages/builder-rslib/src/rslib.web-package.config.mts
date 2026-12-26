@@ -1,9 +1,13 @@
 import '@mainset/cli/process-env-type';
+import { runtimePathById } from '@mainset/cli/runtime';
 import { merge } from '@mainset/toolkit-js';
 import { pluginSass } from '@rsbuild/plugin-sass';
+import browserslist from 'browserslist';
 
 import { nodeSourcerCommonPresetRslib } from './rslib.node-sourcer.config.mjs';
 import { initRslibConfigGenerator } from './utils.mjs';
+
+const browserTargets = browserslist.loadConfig({ path: runtimePathById.root });
 
 // NOTE: there is no sense in minimizing {*.min.js} / {*.min.css} output files in node package
 // during development debugging complete JS code / full CSS class gives a better dev experience
@@ -12,14 +16,12 @@ const webPackageCommonPresetRslib = merge(nodeSourcerCommonPresetRslib, {
   lib: [],
   output: {
     target: 'web',
+    // NOTE: Rslib doesn't read the project's `.browserslistrc`: without this, and
+    // without that file, it leaves the syntax as it is ('esnext')
+    ...(browserTargets && { overrideBrowserslist: browserTargets }),
     filename: {
       css: 'css/main.css',
     },
-    // CssModules: {
-    //   localIdentName: '[local]--[hash:base64:6]',
-    // },
-    // https://rsbuild.dev/config/output/source-map#default-behavior
-    // sourceMap: true,
   },
   plugins: [pluginSass()],
   tools: {

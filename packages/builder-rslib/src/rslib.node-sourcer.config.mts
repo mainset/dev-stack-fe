@@ -1,9 +1,26 @@
 import '@mainset/cli/process-env-type';
 import { NODE_ENV, runtimePathById } from '@mainset/cli/runtime';
+import fs from 'fs';
 import path from 'path';
 
+import { pluginSourceSvg } from './source-svg.plugin.mjs';
 import type { RslibPresetConfig } from './utils.mjs';
-import { initRslibConfigGenerator } from './utils.mjs';
+import { initRslibConfigGenerator, toSourceGlob } from './utils.mjs';
+
+const BUNDLE_ENTRY__FILE_NAMES = ['index.mts', 'index.ts', 'index.tsx'];
+
+/** What a bundle starts from: `src/index.{mts,ts,tsx}`. */
+function findBundleEntryPath() {
+  const entryPaths = BUNDLE_ENTRY__FILE_NAMES.map((fileName) =>
+    path.join(runtimePathById.src, fileName),
+  );
+
+  // NOTE: with none of them, Rslib says that the first one is missing
+  return (
+    entryPaths.find((entryPath) => fs.existsSync(entryPath)) ??
+    path.join(runtimePathById.src, 'index.mts')
+  );
+}
 
 // NOTE: there is no sense in minimizing {*.min.js} / {*.min.css} output files in node package
 // during development debugging complete JS code / full CSS class gives a better dev experience
@@ -39,13 +56,12 @@ const nodeSourcerCommonPresetRslib: RslibPresetConfig = {
   source: {
     entry: {
       index: process.env.MS_CLI__RSLIB_BUNDLESS_MODE
-        ? // NOTE: the {.replace} is required to make the path work on Windows OS
-          [
-            path.join(runtimePathById.src, '/**/*').replace(/\\/gu, '/'),
+        ? [
+            toSourceGlob('**/*'),
             // NOTE: tests run from source, they don't ship
-            `!${path.join(runtimePathById.src, '/**/__tests__/**').replace(/\\/gu, '/')}`,
+            `!${toSourceGlob('**/__tests__/**')}`,
           ]
-        : path.join(runtimePathById.src, 'index.mts'),
+        : findBundleEntryPath(),
     },
   },
   output: {
@@ -66,6 +82,7 @@ const nodeSourcerCommonPresetRslib: RslibPresetConfig = {
     // importing this one (often started in parallel) find its files missing.
     cleanDistPath: false,
   },
+  plugins: [pluginSourceSvg()],
 };
 
 const generateNodeSourcerRslibConfig = initRslibConfigGenerator(
