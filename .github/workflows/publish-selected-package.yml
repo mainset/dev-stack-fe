@@ -15,22 +15,59 @@ on:
           - '@mainset/builder-rslib'
           - '@mainset/bundler-webpack'
 
-run-name: Publish ${{ github.event.inputs.package }}
+run-name: Publish ${{ inputs.package }}
 
-# Trusted publishing for npm packages
-# https://docs.npmjs.com/trusted-publishers
+# NOTE: no job has more than this unless it says so
 permissions:
-  id-token: write # Required for OIDC (Trusted Publishing)
-  contents: write # Required for creating GitHub releases
+  contents: read
 
+# NOTE: this workflow can publish to npm. So every action is pinned to a commit
+# (a tag can be moved to other code), and `${{ }}` never goes into a script,
+# where its text would run as a command: it goes through {env}.
 jobs:
-  publish-selected-package:
+  # NOTE: a job of its own: the tests run a lot of other people's code, which
+  # has nothing to publish with here
+  check:
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-and-cache-dependencies
+
+      - uses: ./.github/actions/build-packages
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Unit and integration tests
+        run: pnpm test
+
+      - name: E2e tests
+        run: pnpm --filter @mainset/cli test:e2e
+
+  publish-selected-package:
+    needs: check
+    runs-on: ubuntu-latest
+
+    # Trusted publishing for npm packages
+    # https://docs.npmjs.com/trusted-publishers
+    permissions:
+      id-token: write # Required for OIDC (Trusted Publishing)
+      contents: write # Required for creating GitHub releases
+
+    env:
+      PACKAGE__NAME: ${{ inputs.package }}
 
     steps:
       # Download / clone repository code onto the runner
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # NOTE: no {node-registry-url} — publishing authenticates with Trusted
       # Publishing (OIDC), which needs no .npmrc or token
@@ -38,36 +75,26 @@ jobs:
 
       - uses: ./.github/actions/build-packages
 
-      # NOTE: this step could be used in case when {build-packages} is standalone job
-      # and we want to download build artifacts from previous job as they arn't shared / available
-
-      # Download build artifacts
-      # - name: Download build artifacts
-      #   uses: actions/download-artifact@v8
-      #   with:
-      #     name: dist
-      #     path: .
-
       - name: Set package version
         run: |
           # NOTE: {--silent} — pnpm prints its warnings (e.g. "Unsupported
           # engine") to stdout, which would end up in the path given to {cd}
-          cd "$(pnpm --silent --filter "${{ github.event.inputs.package }}" exec pwd)"
-          echo "PACKAGE__VERSION=$(node -p "require('./package.json').version")" >> $GITHUB_ENV
+          cd "$(pnpm --silent --filter "$PACKAGE__NAME" exec pwd)"
+          PACKAGE__VERSION="$(node -p "require('./package.json').version")"
+          echo "PACKAGE__VERSION=$PACKAGE__VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_NAME=$PACKAGE__NAME@$PACKAGE__VERSION" >> "$GITHUB_ENV"
 
       - name: Set package tag name
         run: |
-          if [ "${GITHUB_REF#refs/heads/}" = "${GITHUB_EVENT_REPOSITORY_DEFAULT_BRANCH}" ]; then
-            echo "IS_PRODUCTION_RELEASE=true" >> $GITHUB_ENV
-            echo "PACKAGE__TAG_NAME=latest" >> $GITHUB_ENV
+          if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            echo "IS_PRODUCTION_RELEASE=true" >> "$GITHUB_ENV"
+            echo "PACKAGE__TAG_NAME=latest" >> "$GITHUB_ENV"
           else
-            echo "IS_PRODUCTION_RELEASE=false" >> $GITHUB_ENV
-            echo "PACKAGE__TAG_NAME=next" >> $GITHUB_ENV
+            echo "IS_PRODUCTION_RELEASE=false" >> "$GITHUB_ENV"
+            echo "PACKAGE__TAG_NAME=next" >> "$GITHUB_ENV"
           fi
-          echo "RELEASE_NAME=${{ github.event.inputs.package }}@${PACKAGE__VERSION}" >> $GITHUB_ENV
         env:
-          GITHUB_REF: ${{ github.ref }}
-          GITHUB_EVENT_REPOSITORY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
       - name: Check for "Release Candidate" suffix in version
         run: |
@@ -81,8 +108,7 @@ jobs:
           fi
 
       # NOTE: {pnpm publish --filter} skips a version that is already on npm and
-      # still succeeds. This runs before the GitHub release is created, as that
-      # step would overwrite the description of the existing release
+      # still succeeds
       - name: Check that the version is not published yet
         run: |
           if npm view "$RELEASE_NAME" version >/dev/null 2>&1; then
@@ -91,33 +117,31 @@ jobs:
             exit 1
           fi
 
-      # Get PR description or last commit message for release body
-      - name: Set release body
-        id: release_body
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "body<<EOF" >> $GITHUB_OUTPUT
-            echo "${{ github.event.pull_request.body }}" >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
-          else
-            echo "body<<EOF" >> $GITHUB_OUTPUT
-            git log -1 --pretty=%B >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: '${{ env.RELEASE_NAME }}'
-          name: '${{ env.RELEASE_NAME }}'
-          body: |
-            Release of ${{ env.RELEASE_NAME }}
-
-            ${{ steps.release_body.outputs.body }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish packages
+      - name: Publish the package
         run: |
           echo "Publishing \"$RELEASE_NAME\" under \"$PACKAGE__TAG_NAME\" tag"
-          pnpm publish --filter "${{ github.event.inputs.package }}" --tag="$PACKAGE__TAG_NAME" --access public --no-git-checks
+          pnpm publish --filter "$PACKAGE__NAME" --tag="$PACKAGE__TAG_NAME" --access public --no-git-checks
+
+      # NOTE: after npm has it, so there is never a release of a version nobody
+      # can install
+      - name: Create GitHub Release
+        run: |
+          {
+            echo "Release of $RELEASE_NAME"
+            echo
+            git log -1 --pretty=%B
+          } > "$RUNNER_TEMP/release-notes.md"
+
+          if [ "$IS_PRODUCTION_RELEASE" = "true" ]; then
+            RELEASE_KIND="--latest"
+          else
+            RELEASE_KIND="--prerelease"
+          fi
+
+          gh release create "$RELEASE_NAME" \
+            --title "$RELEASE_NAME" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --target "$GITHUB_SHA" \
+            "$RELEASE_KIND"
+        env:
+          GH_TOKEN: ${{ github.token }}

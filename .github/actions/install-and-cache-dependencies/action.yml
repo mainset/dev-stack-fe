@@ -24,7 +24,7 @@ runs:
     # store again when the job ends. The cache is available to other jobs in
     # the same workflow run, or in future runs, once it has been uploaded.
     - name: Cache pnpm store
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .pnpm-store
         key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -34,7 +34,7 @@ runs:
     # Setup Node.js
     # NOTE: the major the root package.json's {engines.node} asks for
     - name: Set up Node.js
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26
         registry-url: ${{ inputs.node-registry-url }}
@@ -44,7 +44,7 @@ runs:
     # {version}, the action installs the one the root package.json's
     # {packageManager} names.
     - name: Set up pnpm
-      uses: pnpm/action-setup@v6
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
     - name: Use the cached pnpm store
       run: pnpm config set store-dir .pnpm-store
