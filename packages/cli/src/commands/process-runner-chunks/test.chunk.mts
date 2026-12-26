@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import {
+  findPackagePath,
   resolvePackageBinPath,
   runtimePathById,
 } from '../../runtime/index.mjs';
@@ -51,6 +52,25 @@ function getTestToolEntryPath(
   } catch {
     throw new Error(
       `"${packageName}" is not installed. It comes with @mainset/cli as an optional dependency: install again without "--no-optional" / "--omit=optional".`,
+    );
+  }
+}
+
+/**
+ * Throws, with the way out, when npm put {vite} where part of Vitest can't find
+ * it: under @mainset/cli, with {@vitest/mocker} at the top. It does when Vite
+ * doesn't list the {sass-embedded} of @mainset/bundler-webpack as one it works
+ * with (it does work with it). Vitest itself only says "Cannot find package".
+ */
+function assertVitestFindsVite(vitestEntryPath: string) {
+  const mockerPath = findPackagePath(
+    '@vitest/mocker',
+    path.dirname(vitestEntryPath),
+  );
+
+  if (mockerPath && !findPackagePath('vite', mockerPath)) {
+    throw new Error(
+      `the package manager put "vite" where Vitest can't find it. Add "overrides": { "sass-embedded": "^2.2.0" } to the package.json at the root, delete node_modules and the lockfile, and install again.`,
     );
   }
 }
@@ -132,8 +152,12 @@ function execImmediateVitest({
     return true;
   }
 
+  const vitestEntryPath = getTestToolEntryPath('vitest', 'vitest');
+
+  assertVitestFindsVite(vitestEntryPath);
+
   return runNodeScript(
-    getTestToolEntryPath('vitest', 'vitest'),
+    vitestEntryPath,
     [
       watch ? 'watch' : 'run',
       '--root',
