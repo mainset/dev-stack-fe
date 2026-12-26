@@ -78,7 +78,9 @@ const createFakeTool = (
     `const fs = require('fs');`,
     `const { MS_CLI__WEBPACK_SERVE_MODE, MS_CLI__RSLIB_BUNDLESS_MODE } = process.env;`,
     `fs.appendFileSync('calls.jsonl', JSON.stringify({ tool: ${JSON.stringify(binName)}, args: process.argv.slice(2), env: { MS_CLI__WEBPACK_SERVE_MODE, MS_CLI__RSLIB_BUNDLESS_MODE } }) + '\\n');`,
-    `process.exit(${exitCode});`,
+    // NOTE: a watch runs until it is stopped, as the real tools' do
+    `if (process.argv.includes('--watch')) setInterval(() => {}, 1000);`,
+    `else process.exit(${exitCode});`,
   ].join('\n'),
 });
 
@@ -98,6 +100,23 @@ function readFakeToolCalls(projectPath: string): FakeToolCall[] {
         .split('\n')
         .map((line) => JSON.parse(line))
     : [];
+}
+
+/** The calls of the fake tools, once there are {count}: they may still start. */
+async function waitForFakeToolCalls(
+  projectPath: string,
+  count: number,
+  attempts = 100,
+): Promise<FakeToolCall[]> {
+  const calls = readFakeToolCalls(projectPath);
+
+  if (calls.length >= count || attempts === 0) {
+    return calls;
+  }
+
+  await setTimeout(100);
+
+  return waitForFakeToolCalls(projectPath, count, attempts - 1);
 }
 
 function spawnNode(
@@ -189,5 +208,6 @@ export {
   spawnNode,
   startCLI,
   waitForExit,
+  waitForFakeToolCalls,
   writeFiles,
 };

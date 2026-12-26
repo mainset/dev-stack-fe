@@ -19,6 +19,7 @@ import {
   spawnNode,
   startCLI,
   waitForExit,
+  waitForFakeToolCalls,
 } from '../helpers/cli-project.mjs';
 
 const RUN__TIMEOUT_MS = 60_000;
@@ -315,11 +316,15 @@ describe.concurrent('ms-cli node-sourcer', { timeout: RUN__TIMEOUT_MS }, () => {
   it('gives Rslib no empty argument in watch mode', async () => {
     const projectPath = createProject({ ...HOISTED_RSLIB, ...HOISTED_TSC });
 
-    await runCLI(projectPath, ['node-sourcer', '--exec', 'watch']);
+    const watch = startCLI(projectPath, ['node-sourcer', '--exec', 'watch']);
+    const exit = waitForExit(watch);
 
-    const rslibCall = readFakeToolCalls(projectPath).find(
-      ({ tool }) => tool === 'rslib',
-    );
+    // NOTE: Rslib and tsc run side by side, in no fixed order
+    const calls = await waitForFakeToolCalls(projectPath, 2);
+    watch.kill();
+    await exit;
+
+    const rslibCall = calls.find(({ tool }) => tool === 'rslib');
 
     expect(rslibCall?.args).toEqual([
       'build',
