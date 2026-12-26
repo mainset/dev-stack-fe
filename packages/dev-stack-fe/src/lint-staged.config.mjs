@@ -5,3 +5,4 @@ const mainsetLintStaged = {
 };
 
 export { mainsetLintStaged };
+export default mainsetLintStaged;

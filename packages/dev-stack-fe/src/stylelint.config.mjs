@@ -33,5 +33,5 @@ const mainsetStylelintConfig = {
   },
 };
 
-/** @type {import('stylelint').Config} */
+export { mainsetStylelintConfig };
 export default mainsetStylelintConfig;
