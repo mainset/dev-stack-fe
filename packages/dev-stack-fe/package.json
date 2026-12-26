@@ -1,7 +1,7 @@
 {
   "name": "@mainset/dev-stack-fe",
-  "version": "0.3.1",
-  "description": "Modern dev stack for front-end infrastructure for mainset projects",
+  "version": "0.4.0",
+  "description": "Shared configs of ESLint, Stylelint, Prettier, TypeScript, commitlint and lint-staged",
   "homepage": "https://github.com/mainset/dev-stack-fe/tree/main/packages/dev-stack-fe",
   "bugs": {
     "url": "https://github.com/mainset/dev-stack-fe/issues"
@@ -16,6 +16,7 @@
   "type": "module",
   "sideEffects": false,
   "files": [
+    "docs",
     "src",
     "!src/**/__tests__"
   ],
