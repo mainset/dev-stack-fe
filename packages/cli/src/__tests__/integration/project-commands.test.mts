@@ -19,7 +19,7 @@ import {
   spawnNode,
   startCLI,
   waitForExit,
-} from './helpers/cli-project.mjs';
+} from '../helpers/cli-project.mjs';
 
 const RUN__TIMEOUT_MS = 60_000;
 
@@ -242,6 +242,29 @@ describe.concurrent(
       } finally {
         server.kill();
       }
+    });
+
+    it('starts without the target of a proxy rule, and says so', async () => {
+      const port = await getFreePort();
+      const server = startCLI(
+        createProject({
+          'dist/index.html': '<p>the app</p>',
+          'config/serve-static.config.mjs': `export default { listenPort: ${port}, proxyConfigByPath: { '/api/': { pathFilter: '/api/', target: process.env.MISSING_URL } } };`,
+        }),
+        ['web-app', '--exec', 'serve-static', '--serveMode', 'csr'],
+      );
+      const exit = waitForExit(server);
+
+      try {
+        const response = await fetchOnceUp(`http://localhost:${port}/`);
+
+        expect(await response.text()).toContain('the app');
+        expect(response.headers.get('x-powered-by')).toBeNull();
+      } finally {
+        server.kill();
+      }
+
+      expect((await exit).output).toContain('proxy rule "/api/" has no target');
     });
 
     it('exits when the server crashes, for what runs it to start it again', async () => {

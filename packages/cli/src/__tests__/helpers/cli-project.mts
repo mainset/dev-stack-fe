@@ -8,9 +8,7 @@ import { text } from 'node:stream/consumers';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const CLI_PACKAGE_PATH = fileURLToPath(
-  new URL('../../../../', import.meta.url),
-);
+const CLI_PACKAGE_PATH = fileURLToPath(new URL('../../../', import.meta.url));
 const CLI_ENTRY_PATH = path.join(CLI_PACKAGE_PATH, 'dist/esm/mainset-cli.mjs');
 
 const projects: string[] = [];

@@ -10,7 +10,7 @@ import {
   linkPackages,
   removeProjects,
   runCLI,
-} from './helpers/cli-project.mjs';
+} from '../helpers/cli-project.mjs';
 
 // NOTE: each run starts a CLI, which starts Vitest
 const RUN__TIMEOUT_MS = 60_000;

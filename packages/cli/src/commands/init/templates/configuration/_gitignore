@@ -16,6 +16,3 @@ test-results
 .npmrc
 .env*
 !.env.example
-
-# prettier excluded
-Dockerfile
