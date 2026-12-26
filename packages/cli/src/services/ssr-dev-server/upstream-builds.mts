@@ -249,7 +249,7 @@ class FollowedUpstream implements UpstreamBuild {
     this.connectWaitTimeout = setTimeout(() => {
       this.connectWaitTimeout = null;
       console.log(
-        `[mainset cli][ssr-dev-server] The dev server of "${this.name}" (${new URL(this.url).origin}) is not reachable: starting without it, and again once it has built.`,
+        `[mainset cli][ssr-dev-server] The dev server of "${this.name}" (${new URL(this.url).origin}) is not reachable: going on without it, and starting again once it has built.`,
       );
       this.setPhase('unavailable');
     }, this.timing.connectWaitMs);

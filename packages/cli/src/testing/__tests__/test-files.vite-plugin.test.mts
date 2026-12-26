@@ -35,6 +35,16 @@ describe('testFilesVitePlugin', () => {
     ).toBeNull();
   });
 
+  it('gives the markup of *.source.svg, the way the builders do', async () => {
+    // NOTE: not in one piece: TypeScript would look for its type
+    const filePath = ['./star', 'source', 'svg'].join('.');
+    const { default: markup } = await import(filePath);
+
+    expect(markup).toBe(
+      '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z" /></svg>\n',
+    );
+  });
+
   it('leaves every other file as it is', () => {
     expect(transform(`import { a } from './a';`, TEST_FILE)).toBeNull();
     expect(transform('export const a = 1;', '/project/src/a.ts')).toBeNull();

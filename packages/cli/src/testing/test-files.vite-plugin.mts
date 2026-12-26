@@ -1,3 +1,4 @@
+import fs from 'fs';
 import type { Plugin } from 'vite';
 
 const NODE_TEST_IMPORT = /\b(?:from|import)\s*\(?\s*['"]node:test['"]/u;
@@ -5,6 +6,7 @@ const TEST_API_IMPORT = /(\bfrom\s*)(['"])@mainset\/cli\/test\2/gu;
 const CSS_MODULE_NAMESPACE_IMPORT =
   /\bimport\s*\*\s*as\s+([\w$]+)(\s+from\s*['"][^'"]+\.module\.(?:css|scss|sass)['"])/gu;
 const TEST_FILE_NAME = /\.test\.(?:[jt]sx?|m[jt]s)$/u;
+const SOURCE_SVG_FILE_NAME = /\.source\.svg$/u;
 
 /**
  * What the project's files go through before Vitest reads them:
@@ -18,11 +20,18 @@ const TEST_FILE_NAME = /\.test\.(?:[jt]sx?|m[jt]s)$/u;
  * - `import * as styles` from a CSS module becomes `import styles`: webpack
  *   exports each class by name, Vitest one object, so every name would be
  *   undefined.
+ * - `*.source.svg` gives the SVG's markup, as both builders do. Vite has a
+ *   `data:` URL for every image.
  */
 function testFilesVitePlugin(): Plugin {
   return {
     name: 'mainset-cli:test-files',
     enforce: 'pre',
+    load(id) {
+      return SOURCE_SVG_FILE_NAME.test(id)
+        ? `export default ${JSON.stringify(fs.readFileSync(id, 'utf8'))};`
+        : null;
+    },
     transform(code, id) {
       const filePath = id.split('?')[0]!.replace(/\\/gu, '/');
 

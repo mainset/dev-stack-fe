@@ -87,7 +87,16 @@ describe('the templates of ms-cli init', { timeout: RUN__TIMEOUT_MS }, () => {
 
   it('install what the app uses, in the versions of this repository', () => {
     const template = readJson(path.join(APP_TEMPLATE_PATH, 'package.json'));
+    const bundler = readJson(
+      path.join(REPOSITORY_PATH, 'packages/bundler-webpack/package.json'),
+    );
     const example = readJson(path.join(EXAMPLE_APP_PATH, 'package.json'));
+
+    // NOTE: without it, npm hides {vite} from Vitest, and `npm test` of a new app
+    // fails (see {assertVitestFindsVite})
+    expect(template.overrides).toEqual({
+      'sass-embedded': bundler.dependencies['sass-embedded'],
+    });
 
     // NOTE: up to the minor: before 1.0, `^0.7.0` takes any 0.7 and no 0.8
     const toMinor = (version: string) => version.replace(/\.\d+$/u, '');
@@ -209,7 +218,7 @@ describe('ms-cli init', { timeout: RUN__TIMEOUT_MS }, () => {
   });
 
   it('says how to turn on the Git hooks, unless something does', async () => {
-    const hint = 'npm pkg set scripts.prepare=husky';
+    const hint = 'npm pkg set scripts.prepare="husky || true"';
     const args = ['init', '--mode', 'config'];
 
     expect((await runCLI(createProject(), args)).output).toContain(hint);

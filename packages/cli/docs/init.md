@@ -71,9 +71,11 @@ Then it asks whether to install what the files need: `@mainset/dev-stack-fe`, `@
 Git runs the hooks only after husky has set them up. The command reminds you, unless `package.json` has a `prepare` script:
 
 ```bash
-npm pkg set scripts.prepare=husky
+npm pkg set scripts.prepare="husky || true"
 npm run prepare
 ```
+
+`|| true` is for installs without `devDependencies`, as in a [Docker image](./production.md#docker): they run `prepare` too, and have no husky.
 
 What they check: [Commits](../../dev-stack-fe/docs/commits.md).
 

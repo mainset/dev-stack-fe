@@ -36,7 +36,8 @@ function initApplication(appName: string | undefined, options: InitOptions) {
 }
 
 // NOTE: Git doesn't run the hooks in {.husky} until husky has set them up, and
-// says nothing about it: a wrong commit message would pass
+// says nothing about it: a wrong commit message would pass. With `|| true`,
+// because an install without devDependencies (an image) runs {prepare} too
 function printGitHooksCommand(targetPath: string) {
   const packageJsonPath = path.join(targetPath, 'package.json');
   const { scripts } = fs.existsSync(packageJsonPath)
@@ -45,7 +46,7 @@ function printGitHooksCommand(targetPath: string) {
 
   if (!scripts?.prepare) {
     console.log(
-      '\nTurn on the Git hooks, once husky is installed:\n\n  npm pkg set scripts.prepare=husky && npm run prepare\n',
+      '\nTurn on the Git hooks, once husky is installed:\n\n  npm pkg set scripts.prepare="husky || true" && npm run prepare\n',
     );
   }
 }
