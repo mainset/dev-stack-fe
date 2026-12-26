@@ -1,10 +1,10 @@
-import { resolveHostPackageNodeModulesPath } from '@mainset/cli/runtime';
 import type { RuleSetRule } from 'webpack';
 
 import {
   BABEL_CONFIG__BROWSER,
   BABEL_CONFIG__NODE,
 } from '../../../babel.config.mjs';
+import { resolveDependencyPath } from '../../../resolve-dependency.mjs';
 
 const createBabelLoaderRule = (
   options: Record<string, unknown>,
@@ -12,10 +12,7 @@ const createBabelLoaderRule = (
   test: /\.((ts|mts|tsx)|(js|mjs|jsx))$/u,
   exclude: /node_modules/u,
   use: {
-    loader: resolveHostPackageNodeModulesPath(
-      '@mainset/bundler-webpack',
-      'babel-loader',
-    ),
+    loader: resolveDependencyPath('babel-loader'),
     options,
   },
 });

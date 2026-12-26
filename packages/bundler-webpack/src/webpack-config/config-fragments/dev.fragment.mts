@@ -1,6 +1,6 @@
-import { resolveHostPackageNodeModulesPath } from '@mainset/cli/runtime';
 import type { Configuration } from 'webpack';
 
+import { resolveDependencyPath } from '../../resolve-dependency.mjs';
 import {
   CSS_LOADER__DEV_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
   CSS_MODULES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK,
@@ -26,10 +26,7 @@ const DEV__WEBPACK_CONFIG_FRAGMENT: Configuration = {
             use: [
               // NOTE: do NOT use {style-loader} in {production} mode
               // https://webpack.js.org/loaders/style-loader/#recommended
-              resolveHostPackageNodeModulesPath(
-                '@mainset/bundler-webpack',
-                'style-loader',
-              ),
+              resolveDependencyPath('style-loader'),
               // NOTE: by default {css-loader} transforms CSS Modules to hashed class names
               // which is not development-friendly
               CSS_LOADER__DEV_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
@@ -41,14 +38,8 @@ const DEV__WEBPACK_CONFIG_FRAGMENT: Configuration = {
             use: [
               // NOTE: do NOT use {style-loader} in {production} mode
               // https://webpack.js.org/loaders/style-loader/#recommended
-              resolveHostPackageNodeModulesPath(
-                '@mainset/bundler-webpack',
-                'style-loader',
-              ),
-              resolveHostPackageNodeModulesPath(
-                '@mainset/bundler-webpack',
-                'css-loader',
-              ),
+              resolveDependencyPath('style-loader'),
+              resolveDependencyPath('css-loader'),
               ...CSS_STYLES__RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
             ],
           },

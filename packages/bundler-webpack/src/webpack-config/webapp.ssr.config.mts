@@ -7,7 +7,10 @@ import { merge } from 'webpack-merge';
 import { DEV__WEBPACK_CONFIG_FRAGMENT } from './config-fragments/dev.fragment.mjs';
 import { PROD__WEBPACK_CONFIG_FRAGMENT } from './config-fragments/prod.fragment.mjs';
 import { SSR_WEBAPP__WEBPACK_CONFIG_FRAGMENT } from './config-fragments/ssr-webapp.fragment.mjs';
-import { generateSsrServerEnvBasedConfig } from './server.ssr.config.mjs';
+import {
+  generateSsrServerEnvBasedConfig,
+  withWebappPublicPath,
+} from './server.ssr.config.mjs';
 import type { WebAppPaths } from './webapp-paths.mjs';
 import { resolveWebAppPaths } from './webapp-paths.mjs';
 
@@ -77,7 +80,7 @@ export {
 
 // NOTE: the config {ms-cli} runs when the app has no {config/webpack.config.mjs}
 export default [
-  ssrServerEnvBasedConfig,
+  withWebappPublicPath(ssrServerEnvBasedConfig, ssrWebappEnvBasedConfig),
   // NOTE: all Env Based configs declared outside {config-fragments} folder
   ssrWebappEnvBasedConfig,
 ];

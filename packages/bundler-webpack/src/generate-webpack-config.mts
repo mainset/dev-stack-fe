@@ -3,6 +3,7 @@ import type { Configuration as DevServerConfig } from 'webpack-dev-server';
 import { merge } from 'webpack-merge';
 
 import { generateCsrDevServerWebappEnvBasedConfig } from './webpack-config/dev-server.csr.config.mjs';
+import { withWebappPublicPath } from './webpack-config/server.ssr.config.mjs';
 import type { WebAppPaths } from './webpack-config/webapp-paths.mjs';
 import { resolveWebAppPaths } from './webpack-config/webapp-paths.mjs';
 import { generateSsrEnvBasedConfigs } from './webpack-config/webapp.ssr.config.mjs';
@@ -31,9 +32,17 @@ const generateEnvBasedWebpackConfig = (
       const [ssrServerEnvBasedConfig, ssrWebappEnvBasedConfig] =
         generateSsrEnvBasedConfigs(webAppPaths);
 
+      const ssrWebappConfig = merge(
+        ssrWebappEnvBasedConfig,
+        extendedWebpackConfig,
+      );
+
       return [
-        merge(ssrServerEnvBasedConfig, extendedWebpackConfig),
-        merge(ssrWebappEnvBasedConfig, extendedWebpackConfig),
+        withWebappPublicPath(
+          merge(ssrServerEnvBasedConfig, extendedWebpackConfig),
+          ssrWebappConfig,
+        ),
+        ssrWebappConfig,
       ];
     }
 

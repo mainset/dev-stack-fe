@@ -1,9 +1,9 @@
-import { resolveHostPackageNodeModulesPath } from '@mainset/cli/runtime';
 import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
 import TerserPlugin from 'terser-webpack-plugin';
 import type { Configuration } from 'webpack';
 
+import { resolveDependencyPath } from '../../resolve-dependency.mjs';
 import {
   CSS_LOADER__PROD_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
   CSS_MODULES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK,
@@ -27,10 +27,12 @@ const insertAfterEveryStylesheet = (linkTag: HTMLLinkElement) => {
 const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
   mode: 'production',
   output: {
-    // - Use [contenthash] (or [chunkhash]) instead of [hash] for better long-term caching.
-    // - [hash] is for the whole build, so any change invalidates all files.
-    filename: 'js/[name].[chunkhash:8].min.js',
-    chunkFilename: 'js/[id].[chunkhash:8].min.js',
+    // - [contenthash] is of the file itself: it keeps its name, and its place in
+    //   the browser's cache, until its own content changes.
+    // - [chunkhash] is of a chunk's JS and CSS together: a change in one renamed
+    //   the other too. [hash] is of the whole build.
+    filename: 'js/[name].[contenthash:8].min.js',
+    chunkFilename: 'js/[id].[contenthash:8].min.js',
   },
   optimization: {
     // NOTE: a list of its own replaces webpack's defaults, CSS included —
@@ -81,10 +83,7 @@ const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
               MiniCssExtractPlugin.loader,
               // NOTE: do NOT transform Global CSS class names to hashed class names
               // as there is regular string used as class in the app code which will not be transformed
-              resolveHostPackageNodeModulesPath(
-                '@mainset/bundler-webpack',
-                'css-loader',
-              ),
+              resolveDependencyPath('css-loader'),
               ...CSS_STYLES__RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
             ],
           },
@@ -94,8 +93,8 @@ const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
   },
   plugins: [
     new MiniCssExtractPlugin({
-      filename: 'css/[name].[chunkhash:8].min.css',
-      chunkFilename: 'css/[id].[chunkhash:8].min.css',
+      filename: 'css/[name].[contenthash:8].min.css',
+      chunkFilename: 'css/[id].[contenthash:8].min.css',
       insert: insertAfterEveryStylesheet,
     }),
   ],

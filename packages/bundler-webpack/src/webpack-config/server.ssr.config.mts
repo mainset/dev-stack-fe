@@ -1,13 +1,11 @@
 import type { NodeEnv } from '@mainset/cli/runtime';
-import {
-  NODE_ENV,
-  resolveHostPackageNodeModulesPath,
-  runtimePathById,
-} from '@mainset/cli/runtime';
+import { NODE_ENV, runtimePathById } from '@mainset/cli/runtime';
 import path from 'path';
 import type { Configuration } from 'webpack';
+import webpack from 'webpack';
 import { merge } from 'webpack-merge';
 
+import { resolveDependencyPath } from '../resolve-dependency.mjs';
 import { COMMON__WEBPACK_CONFIG_FRAGMENT } from './config-fragments/common.fragment.mjs';
 import {
   CSS_LOADER__DEV_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
@@ -24,10 +22,7 @@ const nullLoaderModuleRules = [
   FONTS__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK,
 ].map((ruleTestRegexWebpackConfigFragment) => ({
   ...ruleTestRegexWebpackConfigFragment,
-  use: resolveHostPackageNodeModulesPath(
-    '@mainset/bundler-webpack',
-    'null-loader',
-  ),
+  use: resolveDependencyPath('null-loader'),
 }));
 
 const SSR_SERVER_COMMON__WEBPACK_CONFIG_FRAGMENT: Configuration = {
@@ -117,12 +112,7 @@ const generateSSRCssStylesRuleWebpackConfigFragment = ({
       // Pure CSS support without CSS Modules
       {
         // do NOT bundle in SSR mode, because they are not used during rendering on the server
-        use: [
-          resolveHostPackageNodeModulesPath(
-            '@mainset/bundler-webpack',
-            'null-loader',
-          ),
-        ],
+        use: [resolveDependencyPath('null-loader')],
       },
     ],
   };
@@ -176,6 +166,52 @@ const generateSsrServerEnvBasedConfig = (
     { entry: { 'ssr-server.config': ssrServerConfig } },
   );
 
-export { generateSsrServerEnvBasedConfig };
+/**
+ * {ssrServerConfig} giving the URLs of {ssrWebappConfig}: an imported image has
+ * the same URL in the server's markup and in the browser, which holds the file.
+ *
+ * NOTE: not by {output.publicPath}. In a Node build webpack loads the server's
+ * own chunks from it as well: `import("/96.mjs")`, so a lazy `import()` failed
+ * at render. Those are next to the server's file ('auto'), wherever the
+ * browser's files are.
+ */
+const withWebappPublicPath = (
+  ssrServerConfig: Configuration,
+  ssrWebappConfig: Configuration,
+): Configuration => {
+  const publicPath = ssrWebappConfig.output?.publicPath;
+
+  // NOTE: 'auto' is only worked out in the browser: no URL to give
+  if (!publicPath || publicPath === 'auto') {
+    return ssrServerConfig;
+  }
+
+  return merge(
+    {
+      module: {
+        generator: {
+          // NOTE: no files: the webapp's build writes the same ones, where
+          // they are served from
+          'asset/resource': { publicPath, emit: false },
+        },
+      },
+    },
+    ssrServerConfig,
+    {
+      output: { publicPath: 'auto' },
+      plugins: [
+        new webpack.DefinePlugin({
+          // NOTE: code reads it for the webapp's URLs (a router's basename)
+          ...(typeof publicPath === 'string' && {
+            // eslint-disable-next-line camelcase
+            __webpack_public_path__: JSON.stringify(publicPath),
+          }),
+        }),
+      ],
+    },
+  );
+};
+
+export { generateSsrServerEnvBasedConfig, withWebappPublicPath };
 
 export default generateSsrServerEnvBasedConfig();

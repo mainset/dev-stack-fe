@@ -1,7 +1,9 @@
+import { resolveDependencyPath } from './resolve-dependency.mjs';
+
 const BABEL_CONFIG__BROWSER = {
   presets: [
     [
-      '@babel/preset-env',
+      resolveDependencyPath('@babel/preset-env'),
       {
         targets: {
           chrome: '60',
@@ -12,8 +14,8 @@ const BABEL_CONFIG__BROWSER = {
         },
       },
     ],
-    '@babel/preset-react',
-    '@babel/preset-typescript',
+    resolveDependencyPath('@babel/preset-react'),
+    resolveDependencyPath('@babel/preset-typescript'),
   ],
   plugins: [],
 };
@@ -24,15 +26,15 @@ const BABEL_CONFIG__BROWSER = {
 const BABEL_CONFIG__NODE = {
   presets: [
     [
-      '@babel/preset-env',
+      resolveDependencyPath('@babel/preset-env'),
       {
         targets: {
           node: 'current',
         },
       },
     ],
-    '@babel/preset-react',
-    '@babel/preset-typescript',
+    resolveDependencyPath('@babel/preset-react'),
+    resolveDependencyPath('@babel/preset-typescript'),
   ],
   plugins: [],
 };
