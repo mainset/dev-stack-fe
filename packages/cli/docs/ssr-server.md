@@ -159,6 +159,48 @@ The build writes the page to `dist/public/server.html`: `src/index.template.html
 
 ## Recipes
 
+### A title for each page
+
+Leave `<title>` out of the template, or the page has two. Then add it to the rest of `<head>`:
+
+```ts
+// config/ssr-server.config.mts
+import { runtimePathById } from '@mainset/cli/runtime';
+import {
+  type SSRConfigParams,
+  readHtmlTemplate,
+  renderHtmlTemplate,
+} from '@mainset/cli/ssr-server';
+import { escapeHtml } from '@mainset/toolkit-js';
+import path from 'path';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+
+import { App, getTitle } from '../src/app';
+
+const ssrServerConfig: SSRConfigParams = {
+  serveStatics: [{ rootPath: path.join(runtimePathById.dist, 'public') }],
+  renderSSRContentByPath: {
+    async '/{*any}'({ reqUrl }) {
+      return {
+        html: renderHtmlTemplate(await readHtmlTemplate(), {
+          rootId: 'root',
+          html: renderToString(createElement(App, { url: reqUrl })),
+          headTags: [
+            `<title>${escapeHtml(getTitle(reqUrl))}</title>`,
+            '<meta name="robots" content="index" />',
+          ],
+        }),
+      };
+    },
+  },
+};
+
+export default ssrServerConfig;
+```
+
+`escapeHtml` needs `npm install @mainset/toolkit-js`.
+
 ### robots.txt and a sitemap
 
 ```ts

@@ -64,6 +64,8 @@ webpack removes the types without checking them. Check them in CI, and before a 
 ms-cli source-code --exec check
 ```
 
+The server's config is code too: have it in the `tsconfig.json`, `"include": ["src", "config"]`.
+
 ### Check the tests of a package too
 
 The config above leaves the tests out. A second one, `tsconfig.check.json`, has them:

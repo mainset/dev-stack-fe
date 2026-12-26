@@ -94,7 +94,35 @@ it('has a document', () => {
 });
 ```
 
-CSS modules work, and class names are the ones in the SCSS file. Modules that only webpack can load, like the remotes of Module Federation, need a `vi.mock`.
+A React component, with `npm install -D @testing-library/react @testing-library/dom`:
+
+```tsx
+// src/__tests__/counter.test.tsx
+// @vitest-environment jsdom
+import { afterEach, expect, it } from '@mainset/cli/test';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+import { Counter } from '../counter';
+
+afterEach(cleanup);
+
+it('counts the clicks', () => {
+  render(<Counter />);
+  fireEvent.click(screen.getByRole('button'));
+
+  expect(screen.getByRole('button').textContent).toBe('1');
+});
+```
+
+What your code imports or reads, and what a test gets for it:
+
+| In the code                                                                                        | In a test                                                                                                        |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `styles.card` of a CSS module                                                                      | `'card'`. Every name gives itself, in the stylesheet or not: a typo passes, and `styles.isOpen` is not `is-open` |
+| Any other stylesheet                                                                               | Nothing happens                                                                                                  |
+| An image                                                                                           | A URL. `*.source.svg` gives its markup                                                                           |
+| A constant of [`BuildConstantsPlugin`](../../bundler-webpack/docs/plugins.md#buildconstantsplugin) | An error, until the test sets it: `vi.stubGlobal('APP_VERSION', '1.0.0')`                                        |
+| A module only webpack can load, such as a remote of Module Federation                              | An error: replace it with `vi.mock`                                                                              |
 
 ## Coverage
 
@@ -189,13 +217,15 @@ The browser is Chromium. On Linux, WSL included, it also needs system libraries:
 
 What `playwrightMainsetConfig` sets:
 
-| Setting       | Value                                                                     |
-| ------------- | ------------------------------------------------------------------------- |
-| `testMatch`   | `**/*.e2e.{js,mjs,ts,mts}`                                                |
-| `use.baseURL` | `E2E_BASE_URL`, if it is set                                              |
-| `use.trace`   | `retain-on-failure`: a failed test leaves its trace in `e2e/test-results` |
-| `reporter`    | A list in the terminal, and a page in `e2e/playwright-report`             |
-| `forbidOnly`  | In CI: a forgotten `test.only` fails the run                              |
+| Setting       | Value                                                                 |
+| ------------- | --------------------------------------------------------------------- |
+| `testMatch`   | `**/*.e2e.{js,mjs,ts,mts}`                                            |
+| `use.baseURL` | `E2E_BASE_URL`, if it is set                                          |
+| `use.trace`   | `retain-on-failure`: a failed test leaves its trace in `test-results` |
+| `reporter`    | A list in the terminal, and a page in `playwright-report`             |
+| `forbidOnly`  | In CI: a forgotten `test.only` fails the run                          |
+
+`test-results` and `playwright-report` are written next to `package.json`, or into `e2e` when it has no config: ignore both names in `.gitignore`.
 
 Without a config in the `e2e` folder, these settings are used as they are. In the root of a repository every `e2e` folder runs, one after another. With `--config`, only that config runs.
 

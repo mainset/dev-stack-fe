@@ -303,9 +303,6 @@ import { Button } from '@acme/ui/button';
 export const App = () => <Button isLoading>Save</Button>;
 ```
 
-> [!IMPORTANT]
-> Keep `src/index.ts`. The folders in `dist/esm` start at the deepest folder that holds every source file: see [Output files](./presets.md#one-file-for-each-source-file).
-
 ## ES modules only
 
 Half the files. It suits apps with a bundler, and Node 20.19, 22.12 and later, where `require()` can load an ES module.
@@ -361,13 +358,13 @@ export default generateNodeSourcerRslibConfig({}, { formats: ['esm'] });
 export const toSlug = (title: string) =>
   title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+    .replace(/[^a-z0-9]+/gu, '-')
+    .replace(/^-|-$/gu, '');
 ```
 
 ## Leave files out
 
-With `--bundless` every file in `src` is compiled, apart from `__tests__` folders. `exclude` leaves out more: tests next to the code, stories, HTML. TypeScript has a list of its own, in `tsconfig.build-type.json`.
+With `--bundless` every file in `src` is compiled, apart from `__tests__` folders. `exclude` leaves out more: stories, HTML, notes. TypeScript has a list of its own, in `tsconfig.build-type.json`.
 
 `package.json`:
 
@@ -406,7 +403,7 @@ With `--bundless` every file in `src` is compiled, apart from `__tests__` folder
 ```json
 {
   "extends": "./tsconfig.json",
-  "exclude": ["src/**/__tests__", "src/**/*.test.ts", "src/**/*.stories.ts"]
+  "exclude": ["src/**/__tests__", "src/**/*.stories.ts"]
 }
 ```
 
@@ -416,7 +413,7 @@ import { generateNodeSourcerRslibConfig } from '@mainset/builder-rslib';
 
 export default generateNodeSourcerRslibConfig(
   {},
-  { exclude: ['**/*.test.ts', '**/*.stories.ts', '**/*.{html,md}'] },
+  { exclude: ['**/*.stories.ts', '**/*.{html,md}'] },
 );
 ```
 
@@ -438,6 +435,8 @@ export const small = () => formatPrice(99);
 ```
 
 `dist/esm` holds `price.mjs` alone, and `import { formatPrice } from '@acme/format/price'` loads it.
+
+Tests belong in a `__tests__` folder: [`ms-cli test`](../../cli/docs/test.md#the-three-kinds-of-tests) refuses them anywhere else.
 
 ## Copy files
 

@@ -117,7 +117,15 @@ export default {
 };
 ```
 
-In the browser, connect to the app's own address: `new WebSocket('/live/chat')`.
+In the browser, connect to the app's own address:
+
+```js
+const socket = new WebSocket(
+  `${location.origin.replace('http', 'ws')}/live/chat`,
+);
+```
+
+Only browsers since 2024 take a relative one, `new WebSocket('/live/chat')`.
 
 A restart of the server closes its connections: let the client connect again. Don't use the exact path `/ws` in CSR mode: webpack-dev-server has it.
 

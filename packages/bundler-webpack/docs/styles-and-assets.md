@@ -9,7 +9,7 @@ import photoUrl from './photo.jpg';
 
 export const Card = () => (
   <article className={styles.card}>
-    <img className={styles['card__photo']} src={photoUrl} alt="" />
+    <img className={styles.card__photo} src={photoUrl} alt="" />
   </article>
 );
 ```

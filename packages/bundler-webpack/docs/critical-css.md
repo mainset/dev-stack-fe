@@ -35,7 +35,7 @@ import { App } from '../src/app';
 const ssrServerConfig: SSRConfigParams = {
   serveStatics: [{ rootPath: path.join(runtimePathById.dist, 'public') }],
   renderSSRContentByPath: {
-    '/{*any}': async () => {
+    async '/{*any}'() {
       const page = renderHtmlTemplate(await readHtmlTemplate(), {
         rootId: 'root',
         html: renderToString(createElement(App)),

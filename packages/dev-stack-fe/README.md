@@ -25,7 +25,7 @@ npx @mainset/cli init --mode config
 
 Two things are left to you:
 
-1. Turn the Git hooks on: `npm pkg set scripts.prepare=husky && npm run prepare`. See [Commits](./docs/commits.md#turn-the-hooks-on).
+1. Turn the Git hooks on: `npm pkg set scripts.prepare="husky || true" && npm run prepare`. See [Commits](./docs/commits.md#turn-the-hooks-on).
 2. Add a `tsconfig.json`, as below. See [TypeScript](./docs/typescript.md).
 
 ### By hand
@@ -65,7 +65,7 @@ export { default } from '@mainset/dev-stack-fe/lint-staged';
     "@mainset/dev-stack-fe/tschunk--react"
   ],
   "compilerOptions": { "noEmit": true },
-  "include": ["src"]
+  "include": ["src", "config"]
 }
 ```
 
@@ -75,7 +75,7 @@ Then the scripts, in `package.json`:
 {
   "type": "module",
   "scripts": {
-    "prepare": "husky",
+    "prepare": "husky || true",
     "lint": "ms-cli lint",
     "format": "prettier --write .",
     "check:types": "ms-cli source-code --exec check"
@@ -112,7 +112,9 @@ For an AI agent, all of it in one file: https://mainset.io/en/docs/dev-stack-fe/
 | `husky`           | `>=9.1.7 <10.0.0`   | The Git hooks                                           |
 | `cross-env`       | `>=10.1.0 <11.0.0`  | `NODE_ENV=…` in scripts, on every system                |
 
-List them in your own `package.json`. Only a project's direct dependencies are sure to get their commands into `node_modules/.bin`, where scripts, Git hooks and editors look for them.
+`eslint-plugin-react`, which comes with this package, doesn't list ESLint 10 yet, so npm and pnpm print a warning about it. Its rules work: the config adapts them.
+
+List the peers in your own `package.json`. Only a project's direct dependencies are sure to get their commands into `node_modules/.bin`, where scripts, Git hooks and editors look for them.
 
 ## License
 
