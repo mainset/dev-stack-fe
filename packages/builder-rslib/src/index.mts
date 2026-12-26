@@ -1,6 +1,9 @@
 export type { RslibConfig } from '@rslib/core';
 
-export type { RslibPresetConfig } from './utils.mjs';
+export type {
+  GenerateRslibConfigOptions,
+  RslibPresetConfig,
+} from './utils.mjs';
 
 export { generateNodeSourcerRslibConfig } from './rslib.node-sourcer.config.mjs';
 export { generateReactRslibConfig } from './rslib.react.config.mjs';
