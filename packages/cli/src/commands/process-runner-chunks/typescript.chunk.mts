@@ -43,6 +43,19 @@ function execImmediateTypeScriptCompileSourceCode({
   });
 }
 
+/** Only reports the type errors: no file is written, whatever the config says. */
+function execImmediateTypeScriptCheckSourceCode({
+  tscCLICommandPath,
+  configPath,
+}: TypeScriptCompileParams) {
+  console.log('\n🔎 Checking the types of Source Code with TypeScript ...');
+  runRequiredNodeScript(
+    tscCLICommandPath,
+    ['--project', configPath, '--noEmit'],
+    { toolName: 'TypeScript' },
+  );
+}
+
 function runStreamingTypeScriptCompileSourceCode({
   tscCLICommandPath,
   configPath,
@@ -78,6 +91,7 @@ function runStreamingTypeScriptCompileTypeOnly({
 }
 
 export {
+  execImmediateTypeScriptCheckSourceCode,
   execImmediateTypeScriptCompileSourceCode,
   execImmediateTypeScriptCompileTypeOnly,
   getTscCLICommandPath,

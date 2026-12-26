@@ -5,6 +5,7 @@
 // `null` otherwise: production runs none of this.
 import type { AddressInfo } from 'net';
 
+import { escapeHtml } from '../../utils/escape-html.mjs';
 import {
   type SSRDevRenderListeningMessage,
   SSR_DEV__GENERATION_ENV,
@@ -12,19 +13,21 @@ import {
   isSSRDevRenderInspectMessage,
 } from '../ssr-dev-server/ssr-dev-protocol.mjs';
 
+type ListenAddress = Pick<
+  SSRDevRenderListeningMessage,
+  'listenPort' | 'listenHost'
+>;
+
 interface SSRDevRender {
   /** Where to listen: any free port, loopback only. */
   listenOptions: { port: 0; hostname: '127.0.0.1' };
   /** Tells the dev server the process accepts requests, and where. */
-  reportListening: (address: AddressInfo, listenPort: number) => void;
+  reportListening: (address: AddressInfo, asked: ListenAddress) => void;
   /** {html} with the reload script, if it is a page. */
   injectClient: (html: string, contentType: string | undefined) => string;
   /** A page for an error the render threw: it reloads once the code changes. */
   renderErrorPage: (error: unknown) => string;
 }
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/gu, (character) => `&#${character.charCodeAt(0)};`);
 
 function createSSRDevRender(generation: string): SSRDevRender {
   const clientTag = createSSRDevClientTag(generation);
@@ -50,11 +53,11 @@ function createSSRDevRender(generation: string): SSRDevRender {
   return {
     listenOptions: { port: 0, hostname: '127.0.0.1' },
 
-    reportListening({ port }, listenPort) {
+    reportListening({ port }, asked) {
       const message: SSRDevRenderListeningMessage = {
         type: 'listening',
         port,
-        listenPort,
+        ...asked,
       };
 
       process.send?.(message);

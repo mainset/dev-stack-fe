@@ -62,10 +62,11 @@ function execImmediateWebpackBuild({
 function runStreamingWebpackDevServer({
   webpackCLICommandPath,
   configPath,
-}: WebpackParams) {
+  open,
+}: WebpackParams & { open: boolean }) {
   startNodeScript(
     webpackCLICommandPath,
-    ['serve', '--config', configPath, '--open'],
+    ['serve', '--config', configPath, ...(open ? ['--open'] : [])],
     { env: { MS_CLI__WEBPACK_SERVE_MODE: 'csr' } },
   );
 }

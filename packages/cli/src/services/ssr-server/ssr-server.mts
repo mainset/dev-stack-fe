@@ -155,7 +155,10 @@ if (ssrDevRender) {
   expressBaseApp.startListening({
     ...listenOptions,
     onListening: (address) =>
-      reportListening(address, expressBaseApp.listenPort),
+      reportListening(address, {
+        listenPort: expressBaseApp.listenPort,
+        listenHost: expressBaseApp.listenHost,
+      }),
   });
 } else {
   expressBaseApp.startListening();

@@ -74,6 +74,8 @@ interface SSRDevRenderListeningMessage {
   port: number;
   /** The port the app's config asks for: the dev server listens there instead. */
   listenPort: number;
+  /** The address the app's config asks for. Default: every address. */
+  listenHost?: string | undefined;
 }
 
 const isSSRDevRenderListeningMessage = (

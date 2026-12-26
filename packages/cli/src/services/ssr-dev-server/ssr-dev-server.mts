@@ -14,11 +14,12 @@
 import fs from 'fs';
 import http, { type IncomingMessage, type ServerResponse } from 'http';
 import { createProxyMiddleware } from 'http-proxy-middleware';
-import type { Socket } from 'net';
+import type { AddressInfo, Socket } from 'net';
 import path from 'path';
 
 import { runtimePathById } from '../../runtime/index.mjs';
 import { consoleColorize } from '../../utils/console-colorize.mjs';
+import { escapeHtml } from '../../utils/escape-html.mjs';
 import { DevEvents, sendDevClientScript } from './dev-events.mjs';
 import { InspectorHandover } from './inspector-handover.mjs';
 import { RenderProcess, hasDroppedInspectorFlags } from './render-process.mjs';
@@ -73,9 +74,6 @@ interface StartSSRDevServerOptions {
    */
   inspect?: boolean | string;
 }
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/gu, (character) => `&#${character.charCodeAt(0)};`);
 
 // NOTE: a page instead of the app's while no render process runs; it reloads
 // by itself once one does
@@ -287,7 +285,7 @@ class SSRDevServer {
         previous?.retire();
         this.inspector?.handOver(renderProcess);
 
-        this.listen(renderProcess.listenPort);
+        this.listen(renderProcess);
         this.update();
       },
       (error: Error) => {
@@ -360,7 +358,7 @@ class SSRDevServer {
 
   // ========== HTTP ==========
 
-  private listen(listenPort: number) {
+  private listen({ listenPort, listenHost }: RenderProcess) {
     if (this.listeningPort !== null) {
       if (listenPort !== this.listeningPort) {
         console.warn(
@@ -396,9 +394,11 @@ class SSRDevServer {
 
         process.exit(1);
       })
-      .listen(listenPort, () => {
+      .listen({ port: listenPort, host: listenHost }, () => {
+        const { port } = this.server.address() as AddressInfo;
+
         console.log(
-          `${readAppName()} listening at http://localhost:${listenPort}`,
+          `${readAppName()} listening at http://${listenHost ?? 'localhost'}:${port}`,
         );
       });
   }

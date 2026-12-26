@@ -15,6 +15,7 @@ import { type ChildProcess, fork } from 'child_process';
 import {
   type SSRDevInspectAddress,
   type SSRDevRenderInspectMessage,
+  type SSRDevRenderListeningMessage,
   SSR_DEV__GENERATION_ENV,
   isSSRDevRenderListeningMessage,
 } from './ssr-dev-protocol.mjs';
@@ -106,6 +107,8 @@ class RenderProcess {
   readonly target: string;
   /** The port the app's config asks for. */
   readonly listenPort: number;
+  /** The address the app's config asks for. Default: every address. */
+  readonly listenHost: string | undefined;
   /** Settles once the process has exited, however it exits. */
   readonly exited: Promise<void>;
   private readonly child: ChildProcess;
@@ -117,13 +120,18 @@ class RenderProcess {
     child: ChildProcess,
     generation: string,
     exited: Promise<void>,
-    { port, listenPort }: { port: number; listenPort: number },
+    {
+      port,
+      listenPort,
+      listenHost,
+    }: Omit<SSRDevRenderListeningMessage, 'type'>,
   ) {
     this.child = child;
     this.generation = generation;
     this.exited = exited;
     this.target = `http://127.0.0.1:${port}`;
     this.listenPort = listenPort;
+    this.listenHost = listenHost;
   }
 
   /** How long it has accepted requests. */

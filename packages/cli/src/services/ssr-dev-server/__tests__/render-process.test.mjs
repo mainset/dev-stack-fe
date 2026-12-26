@@ -49,6 +49,7 @@ describe('RenderProcess', () => {
 
     assert.match(renderProcess.target, /^http:\/\/127\.0\.0\.1:\d+$/u);
     assert.equal(renderProcess.listenPort, 4321);
+    assert.equal(renderProcess.listenHost, '127.0.0.1');
 
     const page = await (await fetch(renderProcess.target)).text();
 

@@ -27,6 +27,7 @@ interface WebAppOptions {
   serveMode: ServeMode;
   inspect?: boolean | string;
   watch: boolean;
+  open: boolean;
 }
 
 // NOTE: @mainset/cli's own servers, each a script started in a process
@@ -70,6 +71,7 @@ async function serveWebApp(options: WebAppOptions) {
     runStreamingWebpackDevServer({
       webpackCLICommandPath: getWebpackCLICommandPath(),
       configPath: resolveWebpackConfigPath(options, 'dev-server.csr'),
+      open: options.open,
     });
 
     return;
@@ -158,6 +160,7 @@ function registerWebAppCommand(program: Command) {
       'Serve-static: start the server again when its files change',
       false,
     )
+    .option('--no-open', 'Serve, CSR mode: do not open the browser')
     .action(async (options: WebAppOptions) => {
       const { exec } = options;
 

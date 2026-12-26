@@ -30,7 +30,13 @@ interface ServeStaticConfig {
 }
 
 interface ExpressBaseAppConfig {
+  /** Default: the environment variable `PORT`, or 3000. */
   listenPort?: number | undefined;
+  /**
+   * Listens on this address only, e.g. `127.0.0.1`: nobody else on the network
+   * reaches the server. Default: every address.
+   */
+  listenHost?: string | undefined;
   serveStatics?: ServeStaticConfig[] | undefined;
   /**
    * http-proxy-middleware's options, one rule each: its {pathFilter} picks the
@@ -44,10 +50,27 @@ interface ExpressBaseAppConfig {
 interface StartListeningOptions {
   /** Instead of {listenPort}: e.g. `0`, any free port. */
   port?: number;
-  /** Only this address, e.g. `127.0.0.1`. Default: every address. */
+  /** Instead of {listenHost}. */
   hostname?: string;
   /** Instead of the "listening at" log line. */
   onListening?: (address: AddressInfo) => void;
+}
+
+const DEFAULT_LISTEN_PORT = 3000;
+
+// NOTE: hosting platforms tell an app its port this way
+function getDefaultListenPort() {
+  const { PORT } = process.env;
+
+  if (!PORT) {
+    return DEFAULT_LISTEN_PORT;
+  }
+
+  if (!/^\d+$/u.test(PORT) || Number(PORT) > 65_535) {
+    throw new Error(`The environment variable PORT is not a port: "${PORT}".`);
+  }
+
+  return Number(PORT);
 }
 
 class ExpressBaseApp {
@@ -55,16 +78,20 @@ class ExpressBaseApp {
   readonly app: Express;
   /** The port the app's config asks for. */
   readonly listenPort: number;
+  /** The address the app's config asks for. Default: every address. */
+  readonly listenHost: string | undefined;
 
   // ========== Constructor ==========
   constructor(customExpressConfig: Partial<ExpressBaseAppConfig> = {}) {
     const {
-      listenPort = defaultExpressConfig.listenPort,
+      listenPort = getDefaultListenPort(),
+      listenHost,
       serveStatics = defaultExpressConfig.serveStatics,
       proxyConfigByPath,
     } = customExpressConfig;
 
     this.listenPort = listenPort;
+    this.listenHost = listenHost;
 
     this.app = express();
     // NOTE: tells nobody but an attacker what runs here
@@ -168,7 +195,7 @@ class ExpressBaseApp {
   // ========== Public ==========
   public startListening({
     port = this.listenPort,
-    hostname,
+    hostname = this.listenHost,
     onListening,
   }: StartListeningOptions = {}) {
     const handleListening = async (error?: NodeJS.ErrnoException) => {
@@ -191,8 +218,10 @@ class ExpressBaseApp {
         process.exit(1);
       }
 
+      const address = server.address() as AddressInfo;
+
       if (onListening) {
-        onListening(server.address() as AddressInfo);
+        onListening(address);
 
         return;
       }
@@ -207,7 +236,7 @@ class ExpressBaseApp {
       console.log(
         `${
           packageJson?.default?.name || 'Web App'
-        } listening at http://localhost:${port}`,
+        } listening at http://${hostname ?? 'localhost'}:${address.port}`,
       );
     };
 
