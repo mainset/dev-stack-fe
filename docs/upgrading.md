@@ -58,4 +58,4 @@ npm install -D @mainset/cli@latest @mainset/dev-stack-fe@latest @mainset/bundler
 | `lib: config.lib.filter(({ format }) => format === 'esm')`                              | [`formats: ['esm']`](../packages/builder-rslib/docs/configuration.md)                            |
 | The preset's list of files, repeated to leave some out                                  | [`exclude: ['**/*.html']`](../packages/builder-rslib/docs/configuration.md)                      |
 | ESLint overrides for Node: globals, the React version                                   | [`createEslintConfig({ env: 'node', react: false })`](../packages/dev-stack-fe/docs/eslint.md)   |
-| `'require-unicode-regexp': 'off'`                                                       | Nothing: the `u` flag is enough for the rule                                                     |
+| `'require-unicode-regexp': 'off'`                                                       | Nothing, once each regular expression has the `u` flag: `/a/u`                                   |
