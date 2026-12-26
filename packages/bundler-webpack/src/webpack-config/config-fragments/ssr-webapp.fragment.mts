@@ -7,17 +7,6 @@ import {
   createPublicAssetsCopyPlugin,
 } from './common-webapp.fragment.mjs';
 
-// eslint-disable-next-line no-lone-blocks
-{
-  /*
-// The entry point for the SSR webapp
-const defaultEntry = path.join(runtimePathById.src, 'index.ts');
-const ssrEntry = path.join(runtimePathById.src, 'index.ssr.ts');
-
-const bundlerEntry = fs.existsSync(ssrEntry) ? ssrEntry : defaultEntry;
-*/
-}
-
 const ssrPublicOutputPath = path.join(
   COMMON_WEBAPP__WEBPACK_CONFIG_FRAGMENT.output?.path || '',
   'public',
@@ -27,7 +16,6 @@ const ssrPublicOutputPath = path.join(
 const SSR_WEBAPP__WEBPACK_CONFIG_FRAGMENT: Configuration = merge(
   COMMON_WEBAPP__WEBPACK_CONFIG_FRAGMENT,
   {
-    // entry: [bundlerEntry],
     output: {
       path: ssrPublicOutputPath,
     },

@@ -27,6 +27,10 @@ type ModuleFederationSharedConfig = Exclude<
 type ModuleFederationRemote = {
   webappEntry: string;
   ssrServerEntry?: string;
+  // The host's SSR server never loads it: importing it there fails (see
+  // BrowserOnlyRemotesPlugin). Without it, a remote with no `ssrServerEntry`
+  // is an error: most likely an environment variable is missing.
+  browserOnly?: boolean;
 };
 
 type ModuleFederationConfig = {
@@ -36,6 +40,9 @@ type ModuleFederationConfig = {
   // Keyed by the remote's own Module Federation {name}.
   remotes?: Record<string, ModuleFederationRemote>;
   shared?: Record<string, ModuleFederationSharedConfig>;
+  // A remote's: where its hosts' SSR servers load its server chunks from, when
+  // that is not `output.publicPath` — e.g. an address inside a Docker network.
+  ssrPublicPath?: string | undefined;
   // Merged into the options of EVERY Module Federation plugin generated from
   // this config — the place for anything not covered above (e.g. {dts}).
   pluginOptions?: Partial<ModuleFederationPluginOptions>;

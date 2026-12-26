@@ -1,15 +1,10 @@
+import { NODE_ENV } from '@mainset/cli/runtime';
 import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
 import TerserPlugin from 'terser-webpack-plugin';
 import type { Configuration } from 'webpack';
 
-import { resolveDependencyPath } from '../../resolve-dependency.mjs';
-import {
-  CSS_LOADER__PROD_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
-  CSS_MODULES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK,
-  CSS_STYLES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK,
-  CSS_STYLES__RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
-} from './module-rules/index.mjs';
+import { createWebappCssRule } from './module-rules/index.mjs';
 
 // The CSS of a chunk loaded later goes at the end of <body>, not of <head>:
 // after every stylesheet the page already has, wherever it is. An SSR page
@@ -62,35 +57,7 @@ const PROD__WEBPACK_CONFIG_FRAGMENT: Configuration = {
       },
     },
   },
-  module: {
-    rules: [
-      {
-        ...CSS_STYLES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK,
-        oneOf: [
-          // CSS Modules
-          {
-            ...CSS_MODULES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK,
-            use: [
-              MiniCssExtractPlugin.loader,
-              // NOTE: allow {css-loader} to transform CSS Modules to hashed class names
-              CSS_LOADER__PROD_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
-              ...CSS_STYLES__RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
-            ],
-          },
-          // Pure CSS support without CSS Modules
-          {
-            use: [
-              MiniCssExtractPlugin.loader,
-              // NOTE: do NOT transform Global CSS class names to hashed class names
-              // as there is regular string used as class in the app code which will not be transformed
-              resolveDependencyPath('css-loader'),
-              ...CSS_STYLES__RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK,
-            ],
-          },
-        ],
-      },
-    ],
-  },
+  module: { rules: [createWebappCssRule(NODE_ENV.PRODUCTION)] },
   plugins: [
     new MiniCssExtractPlugin({
       filename: 'css/[name].[contenthash:8].min.css',

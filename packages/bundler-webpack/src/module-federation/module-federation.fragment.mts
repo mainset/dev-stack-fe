@@ -5,7 +5,8 @@ import path from 'path';
 import type { Compiler, Configuration } from 'webpack';
 import { merge } from 'webpack-merge';
 
-import ssrServerEnvBasedConfig from '../webpack-config/server.ssr.config.mjs';
+import { generateSsrServerEnvBasedConfig } from '../webpack-config/ssr-server.generator.mjs';
+import { BrowserOnlyRemotesPlugin } from './browser-only-remotes.plugin.mjs';
 import {
   NODE_FEDERATION_RUNTIME_PLUGIN_PATH,
   NodeFederationPlugin,
@@ -22,7 +23,6 @@ import {
 } from './module-federation.chunk.mjs';
 import type {
   ModuleFederationConfig,
-  ModuleFederationRemote,
   SSRRemote,
 } from './module-federation.types.mjs';
 import { PreloadStartupScriptsPlugin } from './preload-startup-scripts.plugin.mjs';
@@ -45,20 +45,29 @@ const SSR_SERVER_ENTRY_PATH = path.join(
 //   → { landing: 'landing@https://…/remoteEntry.js' }
 const generatePluginRemotes = (
   remotes: ModuleFederationConfig['remotes'] = {},
-  entryKey: keyof ModuleFederationRemote,
+  entryKey: 'webappEntry' | 'ssrServerEntry',
 ) =>
   Object.fromEntries(
-    Object.entries(remotes).map(([remoteName, remote]) => {
-      const remoteEntry = remote[entryKey];
+    Object.entries(remotes)
+      .filter(
+        ([, { browserOnly }]) =>
+          !(browserOnly && entryKey === 'ssrServerEntry'),
+      )
+      .map(([remoteName, remote]) => {
+        const remoteEntry = remote[entryKey];
 
-      if (!remoteEntry) {
-        throw new Error(
-          `[bundler-webpack] Module Federation remote "${remoteName}" has no {${entryKey}}.`,
-        );
-      }
+        if (!remoteEntry) {
+          throw new Error(
+            `[bundler-webpack] Module Federation remote "${remoteName}" has no {${entryKey}}.${
+              entryKey === 'ssrServerEntry'
+                ? ' If only the browser loads it, set {browserOnly: true}.'
+                : ''
+            }`,
+          );
+        }
 
-      return [remoteName, `${remoteName}@${remoteEntry}`];
-    }),
+        return [remoteName, `${remoteName}@${remoteEntry}`];
+      }),
   );
 
 // NOTE: eager on the server only — nothing there is lazy-loaded for payload
@@ -177,8 +186,8 @@ const generateSSRRemotesDefinePlugin = (
   remotes: ModuleFederationConfig['remotes'] = {},
 ) => {
   const ssrRemotes: SSRRemote[] = Object.entries(remotes).flatMap(
-    ([remoteName, { webappEntry, ssrServerEntry }]) =>
-      ssrServerEntry
+    ([remoteName, { webappEntry, ssrServerEntry, browserOnly }]) =>
+      ssrServerEntry && !browserOnly
         ? [
             {
               name: remoteName,
@@ -209,6 +218,16 @@ const generateModuleFederationSSRServerWebpackConfigFragment = ({
   shared,
   pluginOptions = {},
 }: ModuleFederationConfig): Configuration => {
+  const remoteList = Object.values(remotes ?? {});
+
+  // NOTE: nothing for the server to load: it stays as it is
+  if (
+    remoteList.length > 0 &&
+    remoteList.every(({ browserOnly }) => browserOnly)
+  ) {
+    return { plugins: [new BrowserOnlyRemotesPlugin(remotes)] };
+  }
+
   if (!fs.existsSync(SSR_SERVER_ENTRY_PATH)) {
     throw new Error(
       `[bundler-webpack] an SSR host needs ${SSR_SERVER_ENTRY_PATH}, which imports ./ssr-server.config.mts dynamically ({webpackMode: "eager"}) — see generateModuleFederationSSRServerWebpackConfigFragment.`,
@@ -247,12 +266,13 @@ const generateModuleFederationSSRServerWebpackConfigFragment = ({
       // TODO: drop once @module-federation/node decodes chunks as UTF-8 — see
       // utf8-chunk-loading.plugin.mts (a build warning says when).
       new Utf8ChunkLoadingPlugin(),
+      new BrowserOnlyRemotesPlugin(remotes),
       generateSSRRemotesDefinePlugin(remotes),
       // NOTE: so @mainset/cli's SSR dev server reloads this host's server
       // once a remote is rebuilt (in a build, it writes nothing)
       new SSRDevUpstreamsPlugin(
         Object.entries(remotes ?? {}).flatMap(([remoteName, remote]) =>
-          remote.ssrServerEntry
+          remote.ssrServerEntry && !remote.browserOnly
             ? [{ name: remoteName, url: remote.ssrServerEntry }]
             : [],
         ),
@@ -266,8 +286,9 @@ const generateModuleFederationSSRServerWebpackConfigFragment = ({
 // Returns a whole config (not a fragment): it reuses the SSR server base (its
 // TS/SCSS loaders, CSS nulled out) WITHOUT its entry — the container must not
 // build the app's own SSR server — and webpack-merge can't remove a key.
-// Pass the same fragment as to {generateEnvBasedWebpackConfig}, extended with
-// the server-facing {output.publicPath}.
+// Pass the same fragment as to {generateEnvBasedWebpackConfig}. Its
+// {output.publicPath} is where browsers load the files from: when servers load
+// theirs from elsewhere, set {ssrPublicPath}.
 const generateModuleFederationSSRContainerWebpackConfig = (
   extendedWebpackConfig: Configuration,
   {
@@ -275,6 +296,7 @@ const generateModuleFederationSSRContainerWebpackConfig = (
     exposes,
     remotes,
     shared,
+    ssrPublicPath,
     pluginOptions = {},
   }: ModuleFederationConfig,
 ): Configuration => {
@@ -286,9 +308,11 @@ const generateModuleFederationSSRContainerWebpackConfig = (
 
   // NOTE: without the base's own entry — {merge} would combine it with the
   // container's `entry: {}` below instead of replacing it
-  const ssrServerConfigWithoutEntry = { ...ssrServerEnvBasedConfig };
+  const ssrServerConfigWithoutEntry = generateSsrServerEnvBasedConfig();
   delete ssrServerConfigWithoutEntry.entry;
   const pluginRemotes = generatePluginRemotes(remotes, 'ssrServerEntry');
+  // NOTE: '/' is the webapp preset's default, for a config that sets none
+  const webappPublicPath = extendedWebpackConfig.output?.publicPath ?? '/';
 
   return merge<Configuration>(
     ssrServerConfigWithoutEntry,
@@ -315,8 +339,21 @@ const generateModuleFederationSSRContainerWebpackConfig = (
         // NOTE: a CommonJS container, whatever the config it is merged onto
         // sets (webpack 5.114 dropped {experiments.outputModule} for this)
         module: false,
+        ...(ssrPublicPath && { publicPath: ssrPublicPath }),
       },
-      // NOTE: the pinned webpack 5.110 still reads it (see server.ssr.config)
+      // NOTE: the server's chunks come from {ssrPublicPath}, but the images are
+      // for browsers: their URLs are in the markup, and the webapp's build
+      // writes the files
+      ...(ssrPublicPath &&
+        typeof webappPublicPath === 'string' &&
+        webappPublicPath !== 'auto' && {
+          module: {
+            generator: {
+              'asset/resource': { publicPath: webappPublicPath, emit: false },
+            },
+          },
+        }),
+      // NOTE: the pinned webpack 5.110 still reads it (see ssr-server.generator)
       experiments: { outputModule: false },
       plugins: [
         // NOTE: NodeFederationPlugin (not plain ModuleFederationPlugin) even
@@ -352,6 +389,7 @@ const generateModuleFederationSSRContainerWebpackConfig = (
           library: { type: 'commonjs-module' },
           remotes: pluginRemotes,
         }),
+        new BrowserOnlyRemotesPlugin(remotes),
         // TODO: drop once @module-federation/node decodes chunks as UTF-8 —
         // see utf8-chunk-loading.plugin.mts (a build warning says when).
         new Utf8ChunkLoadingPlugin(),

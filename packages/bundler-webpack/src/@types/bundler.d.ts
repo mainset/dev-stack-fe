@@ -1,5 +1,5 @@
 // NOTE: keep in sync with the module rules in
-// ./src/webpack-config/config-fragments/module-rules/module-rules.chunk.mts —
+// ./src/webpack-config/config-fragments/module-rules/ —
 // declaring a pattern the bundler does not resolve makes an import type-check
 // and then fail at build time.
 // !IMPORTANT: TypeScript picks a wildcard by longest prefix, and every pattern

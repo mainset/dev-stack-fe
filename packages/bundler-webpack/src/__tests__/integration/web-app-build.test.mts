@@ -1,26 +1,16 @@
-// A small app built and served as a project does it, with the real webpack. It
-// is outside this repository, so nothing here is found by accident.
 // They run the built packages: `pnpm run build:packages` comes first.
 import { afterAll, beforeAll, describe, expect, it } from '@mainset/cli/test';
-import { type ChildProcess, spawn } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
-import { text } from 'node:stream/consumers';
-import { setTimeout } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 
-const RUN__TIMEOUT_MS = 60_000;
-
-const PACKAGES_PATH = fileURLToPath(new URL('../../../../', import.meta.url));
-const CLI_ENTRY_PATH = path.join(PACKAGES_PATH, 'cli/dist/esm/mainset-cli.mjs');
-const BUNDLER_PATH = path.join(PACKAGES_PATH, 'bundler-webpack');
-
-const PIXEL_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-  'base64',
-);
+import {
+  RUN__TIMEOUT_MS,
+  buildApp,
+  createApp,
+  removeApps,
+  serveApp,
+  startDevServer,
+} from '../helpers/app-project.mjs';
 
 const APP_FILES = {
   'package.json': '{ "name": "small-app", "type": "module" }',
@@ -30,7 +20,6 @@ const APP_FILES = {
     import { renderPage } from '../src/page';
 
     export default {
-      listenPort: Number(process.env.TEST__PORT),
       serveStatics: [{ rootPath: './dist/public' }],
       renderSSRContentByPath: {
         '/{*any}': async () => ({ html: await renderPage() }),
@@ -54,141 +43,21 @@ const APP_FILES = {
   'src/page.module.scss': '.dot { width: 10px; }',
 };
 
-const projects: string[] = [];
-const servers: ChildProcess[] = [];
-
-function createApp(files: Record<string, string> = {}) {
-  const appPath = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), 'bundler webpack app-')),
-  );
-  projects.push(appPath);
-
-  for (const [filePath, content] of Object.entries({
-    ...APP_FILES,
-    ...files,
-  })) {
-    const absolutePath = path.join(appPath, filePath);
-
-    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
-    fs.writeFileSync(absolutePath, content);
-  }
-
-  fs.writeFileSync(path.join(appPath, 'src/dot.png'), PIXEL_PNG);
-
-  fs.mkdirSync(path.join(appPath, 'node_modules/@mainset'), {
-    recursive: true,
-  });
-  ['cli', 'bundler-webpack'].forEach((packageName) => {
-    fs.symlinkSync(
-      path.join(PACKAGES_PATH, packageName),
-      path.join(appPath, 'node_modules/@mainset', packageName),
-      'junction',
-    );
-  });
-
-  return appPath;
-}
-
-const spawnNode = (
-  cwd: string,
-  args: string[],
-  env: Record<string, string | undefined> = {},
-) =>
-  spawn(process.execPath, args, {
-    cwd,
-    env: {
-      ...process.env,
-      NODE_ENV: 'production',
-      // NOTE: pnpm's launchers set it to every package they installed
-      NODE_PATH: undefined,
-      ...env,
-    } as NodeJS.ProcessEnv,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-
-async function buildApp(appPath: string, args: string[] = []) {
-  const child = spawnNode(appPath, [
-    ...[CLI_ENTRY_PATH, 'web-app', '--exec', 'build', ...args],
-  ]);
-  const [status, stdout, stderr] = await Promise.all([
-    new Promise((resolve) => {
-      child.on('close', resolve);
-    }),
-    text(child.stdout),
-    text(child.stderr),
-  ]);
-
-  if (status !== 0) {
-    throw new Error(`The build failed:\n${stdout}${stderr}`);
-  }
-}
-
-const getFreePort = () =>
-  new Promise<number>((resolve) => {
-    const server = net.createServer();
-
-    server.listen(0, () => {
-      const { port } = server.address() as net.AddressInfo;
-
-      server.close(() => resolve(port));
-    });
-  });
-
-/** The answer of {server}, once it listens. Fails as soon as it exits. */
-async function fetchOnceUp(
-  url: string,
-  server: ChildProcess,
-): Promise<Response> {
-  try {
-    return await fetch(url);
-  } catch (error) {
-    if (server.exitCode !== null) {
-      throw new Error(`The server exited with ${server.exitCode}`, {
-        cause: error,
-      });
-    }
-
-    await setTimeout(100);
-
-    return fetchOnceUp(url, server);
-  }
-}
-
 /** The page the built SSR server answers with, and an image's URL in it. */
 async function fetchServerPage(appPath: string) {
-  const port = await getFreePort();
-  const server = spawnNode(
-    appPath,
-    [CLI_ENTRY_PATH, 'web-app', '--exec', 'serve-static'],
-    { TEST__PORT: String(port) },
-  );
-  const errors = text(server.stderr);
-  servers.push(server);
-
-  const origin = `http://localhost:${port}`;
-  const response = await fetchOnceUp(`${origin}/en/docs/page`, server);
-  const html = await response.text();
-
-  if (!response.ok) {
-    server.kill();
-    throw new Error(`The server failed: ${await errors}`);
-  }
+  const { origin, fetchPage } = await serveApp(appPath);
+  const html = await fetchPage('/en/docs/page');
 
   return { origin, html, imageUrl: /src="([^"]*)"/u.exec(html)?.[1] };
 }
 
 const listFiles = (folderPath: string) => fs.readdirSync(folderPath).sort();
 
-afterAll(() => {
-  servers.forEach((server) => server.kill());
-  projects.forEach((projectPath) => {
-    fs.rmSync(projectPath, { recursive: true, force: true });
-  });
-});
+afterAll(removeApps);
 
 describe.concurrent('a web app', { timeout: RUN__TIMEOUT_MS }, () => {
   it('has the same image URL from the server and in the browser', async () => {
-    const appPath = createApp();
+    const appPath = createApp(APP_FILES);
     await buildApp(appPath);
 
     const [imageName] = listFiles(
@@ -206,6 +75,7 @@ describe.concurrent('a web app', { timeout: RUN__TIMEOUT_MS }, () => {
 
   it("follows the app's own publicPath, on the server too", async () => {
     const appPath = createApp({
+      ...APP_FILES,
       'config/webpack.config.mjs': `
         import { generateEnvBasedWebpackConfig } from '@mainset/bundler-webpack';
 
@@ -233,7 +103,7 @@ describe.concurrent('a web app', { timeout: RUN__TIMEOUT_MS }, () => {
         },
         { 'src/page.module.scss': '.dot { width: 20px; }' },
       ].map(async (files) => {
-        const appPath = createApp(files);
+        const appPath = createApp({ ...APP_FILES, ...files });
         await buildApp(appPath, ['--serveMode', 'csr']);
 
         return {
@@ -255,32 +125,11 @@ describe('the dev server of a client-rendered app', () => {
 
   beforeAll(async () => {
     const appPath = createApp({
+      ...APP_FILES,
       // NOTE: a new app has no {.env} yet: the rule is off, the server starts
       'config/proxy.config.mjs': `export default { '/api/': { pathFilter: '/api/', target: process.env.MISSING_URL } };`,
     });
-    const port = await getFreePort();
-
-    // NOTE: not through `ms-cli`, which opens a browser
-    const server = spawnNode(
-      appPath,
-      [
-        path.join(BUNDLER_PATH, 'node_modules/webpack/bin/webpack.js'),
-        'serve',
-        '--config',
-        path.join(
-          BUNDLER_PATH,
-          'dist/esm/webpack-config/dev-server.csr.config.mjs',
-        ),
-      ],
-      {
-        NODE_ENV: 'development',
-        MS_CLI__WEBPACK_SERVE_MODE: 'csr',
-        PORT: String(port),
-      },
-    );
-    servers.push(server);
-    origin = `http://localhost:${port}`;
-    await fetchOnceUp(origin, server);
+    origin = await startDevServer(appPath);
   }, RUN__TIMEOUT_MS);
 
   it("serves the app and its `public` folder, not the project's files", async () => {
@@ -295,3 +144,115 @@ describe('the dev server of a client-rendered app', () => {
     expect(secret!.status).toBe(404);
   });
 });
+
+describe.concurrent(
+  'the options of the config',
+  { timeout: RUN__TIMEOUT_MS },
+  () => {
+    const readScripts = (appPath: string) => {
+      const scriptsPath = path.join(appPath, 'dist/js');
+
+      return listFiles(scriptsPath)
+        .map((name) => fs.readFileSync(path.join(scriptsPath, name), 'utf8'))
+        .join('\n');
+    };
+
+    it('compile the app for the browsers of its `.browserslistrc`', async () => {
+      const [byDefault, modern, ie11] = await Promise.all(
+        [
+          {},
+          { '.browserslistrc': 'chrome >= 120' },
+          { '.browserslistrc': 'ie 11' },
+        ].map(async (files) => {
+          const appPath = createApp({ ...APP_FILES, ...files });
+          await buildApp(appPath, ['--serveMode', 'csr']);
+
+          return readScripts(appPath);
+        }),
+      );
+
+      expect(modern).toMatch(/\basync\b/u);
+      // NOTE: the app's own code only: webpack's runtime has `=>` in it
+      expect(byDefault).not.toMatch(/\basync\b/u);
+      // NOTE: webpack reads the file too, so all of it is ES5
+      expect(ie11).not.toMatch(/=>|\bconst\b|\basync\b/u);
+    });
+
+    it('reach the build they are for', async () => {
+      const appPath = createApp({
+        ...APP_FILES,
+        // NOTE: as TypeScript names the files of an ES module's imports
+        'src/index.ts': `
+        import './page.module.scss';
+        import { fromTs } from './from-ts.js';
+        import { fromMts } from './from-mts.mjs';
+        import { fromMts as again } from './from-mts';
+
+        console.log(fromTs, fromMts, again, API_URL, FLAGS.beta, typeof MISSING);`,
+        'src/from-ts.ts': `export const fromTs: string = 'from a ts file';`,
+        'src/from-mts.mts': `export const fromMts: string = 'from an mts file';`,
+        'config/postcss.config.mjs': `
+        export default { plugins: [{ postcssPlugin: 'test', Declaration(node) { if (node.value === '10px') node.value = '77px'; } }] };`,
+        'config/webpack.config.mjs': `
+        import { BuildConstantsPlugin, generateEnvBasedWebpackConfig } from '@mainset/bundler-webpack';
+
+        export default generateEnvBasedWebpackConfig(
+          {},
+          {
+            extend: {
+              webapp: {
+                plugins: [
+                  new BuildConstantsPlugin({
+                    API_URL: 'https://api.example.test/"quoted"',
+                    FLAGS: { beta: true },
+                    MISSING: undefined,
+                  }),
+                ],
+              },
+              ssrServer: (config) => ({
+                ...config,
+                output: { ...config.output, path: config.output.path + '-moved' },
+              }),
+            },
+          },
+        );`,
+      });
+      await buildApp(appPath);
+
+      const scriptsPath = path.join(appPath, 'dist/public/js');
+      const scripts = listFiles(scriptsPath)
+        .map((name) => fs.readFileSync(path.join(scriptsPath, name), 'utf8'))
+        .join('\n');
+      const stylesPath = path.join(appPath, 'dist/public/css');
+      const [stylesName] = listFiles(stylesPath);
+
+      expect(scripts).toContain('from a ts file');
+      expect(scripts).toContain('from an mts file');
+      expect(scripts).toContain('https://api.example.test/"quoted"');
+      expect(scripts).not.toMatch(/API_URL|FLAGS|MISSING/u);
+      expect(
+        fs.readFileSync(path.join(stylesPath, stylesName!), 'utf8'),
+      ).toContain('77px');
+      expect(listFiles(path.join(appPath, 'dist'))).toEqual([
+        'private-moved',
+        'public',
+      ]);
+    });
+
+    it('give the page to every URL, from under the public path', async () => {
+      const appPath = createApp({
+        ...APP_FILES,
+        'config/webpack.config.mjs': `
+        import { generateEnvBasedWebpackConfig } from '@mainset/bundler-webpack';
+
+        export default generateEnvBasedWebpackConfig({ output: { publicPath: '/shop/' } });`,
+      });
+      const origin = await startDevServer(appPath);
+      const page = await fetch(`${origin}/shop/cart/42`, {
+        headers: { Accept: 'text/html' },
+      });
+
+      expect(await page.text()).toContain('src="/shop/js/main.js"');
+    });
+  },
+);

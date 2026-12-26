@@ -51,8 +51,34 @@ const IMAGES__RULE__WEBPACK_CONFIG_FRAGMENTS: RuleSetRule[] = [
   },
 ];
 
+const FONTS__RULE_TEST_REGEX = /\.(woff|woff2|eot|ttf|otf)$/u;
+
+const FONTS__RULE__WEBPACK_CONFIG_FRAGMENT: RuleSetRule = {
+  test: FONTS__RULE_TEST_REGEX,
+  type: 'asset/resource',
+  generator: {
+    // NOTE: same as the images rule: written to `<output.path>/assets/fonts/`,
+    // loaded from `<output.publicPath>assets/fonts/`. `[ext]` already includes
+    // the dot.
+    filename: 'assets/fonts/[name].[contenthash:8][ext]',
+    // NOTE: no {outputPath}/{publicPath} here — a {publicPath} REPLACES
+    // {output.publicPath}, and a relative one resolves against the page's URL
+    // (style-loader) or the stylesheet's (extracted CSS): fonts 404 on nested
+    // routes and for Module Federation remotes, whose fonts live on their own
+    // origin (CDN), not the host's.
+  },
+};
+
+// NOTE: only stylesheets use fonts, and the server builds none
+const SSR_SERVER_FONTS__RULE__WEBPACK_CONFIG_FRAGMENT: RuleSetRule = {
+  test: FONTS__RULE_TEST_REGEX,
+  use: resolveDependencyPath('null-loader'),
+};
+
 export {
   BABEL_LOADER__RULE__WEBPACK_CONFIG_FRAGMENT,
+  FONTS__RULE__WEBPACK_CONFIG_FRAGMENT,
   IMAGES__RULE__WEBPACK_CONFIG_FRAGMENTS,
   SSR_SERVER_BABEL_LOADER__RULE__WEBPACK_CONFIG_FRAGMENT,
+  SSR_SERVER_FONTS__RULE__WEBPACK_CONFIG_FRAGMENT,
 };
