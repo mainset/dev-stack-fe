@@ -22,9 +22,11 @@ const generateCsrDevServerWebappEnvBasedConfig = (
   merge(generateCsrWebappEnvBasedConfig(paths), {
     devServer: {
       port: process.env.PORT || 3000,
-      static: {
-        directory: runtimePathById.root,
-      },
+      // NOTE: nothing but the build, which has the {public} folder in it
+      // (createPublicAssetsCopyPlugin). It was the whole project folder: its
+      // source and settings, for anyone on the same network, and a watch on
+      // every file of {node_modules} (EMFILE on big projects).
+      static: false,
       historyApiFallback: true,
       hot: true,
       proxy: Object.values(proxyConfigByPath),

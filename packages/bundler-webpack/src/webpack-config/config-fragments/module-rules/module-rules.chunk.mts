@@ -1,10 +1,9 @@
-import {
-  resolveHostPackageNodeModulesPath,
-  runtimePathById,
-} from '@mainset/cli/runtime';
+import { runtimePathById } from '@mainset/cli/runtime';
 import fs from 'fs';
 import path from 'path';
 import type { RuleSetRule } from 'webpack';
+
+import { resolveDependencyPath } from '../../../resolve-dependency.mjs';
 
 // RegEx patterns for matching module rules in Webpack configuration
 const CSS_STYLES__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK = {
@@ -21,17 +20,11 @@ const FONTS__RULE_TEST_REGEX__WEBPACK_CONFIG_CHUNK = {
 
 // Use options for CSS loader rule in Webpack configuration
 const CSS_LOADER__PROD_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK: RuleSetRule = {
-  loader: resolveHostPackageNodeModulesPath(
-    '@mainset/bundler-webpack',
-    'css-loader',
-  ),
+  loader: resolveDependencyPath('css-loader'),
 };
 
 const CSS_LOADER__DEV_RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK: RuleSetRule = {
-  loader: resolveHostPackageNodeModulesPath(
-    '@mainset/bundler-webpack',
-    'css-loader',
-  ),
+  loader: resolveDependencyPath('css-loader'),
   // NOTE: by default {css-loader} transforms CSS Modules to hashed class names
   // which is not development-friendly
   options: {
@@ -49,22 +42,15 @@ const postcssConfigPath = path.join(
 );
 
 const CSS_STYLES__RULE_USE_OPTIONS__WEBPACK_CONFIG_CHUNK = [
-  // resolveHostPackageNodeModulesPath(
-  //   '@mainset/bundler-webpack',
-  //   'resolve-url-loader',
-  // ),
   {
-    loader: resolveHostPackageNodeModulesPath(
-      '@mainset/bundler-webpack',
-      'postcss-loader',
-    ),
+    loader: resolveDependencyPath('postcss-loader'),
     options: {
       postcssOptions: {
         config: fs.existsSync(postcssConfigPath) && postcssConfigPath,
       },
     },
   },
-  resolveHostPackageNodeModulesPath('@mainset/bundler-webpack', 'sass-loader'),
+  resolveDependencyPath('sass-loader'),
 ];
 
 export {
