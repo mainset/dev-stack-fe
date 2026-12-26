@@ -8,12 +8,13 @@ ms-cli web-app --exec serve          # dev server, rebuilds on every change
 ms-cli web-app --exec serve-static   # serves the build
 ```
 
-| Option                | Meaning                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------- |
-| `-e, --exec <type>`   | Required: `build`, `serve` or `serve-static`                                                |
-| `--serveMode <mode>`  | `ssr` (pages rendered on the server, the default) or `csr` (in the browser)                 |
-| `-c, --config <path>` | The webpack config; with `serve-static --serveMode csr`, the server's config                |
-| `--inspect [address]` | With `serve` in SSR mode: debug the server code at `[host:]port`. Default: `127.0.0.1:9229` |
+| Option                | Meaning                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `-e, --exec <type>`   | Required: `build`, `serve` or `serve-static`                                                               |
+| `--serveMode <mode>`  | `ssr` (pages rendered on the server, the default) or `csr` (in the browser)                                |
+| `-c, --config <path>` | The webpack config; with `serve-static --serveMode csr`, the server's config                               |
+| `--inspect [address]` | With `serve` in SSR mode: debug the server code at `[host:]port`. Default: `127.0.0.1:9229`                |
+| `--watch`             | With `serve-static`: start the server again when its files change. Without it, a server that crashes exits |
 
 Set `NODE_ENV=development` for `serve`. The command also reads the project's
 `.env` file.
