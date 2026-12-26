@@ -6,8 +6,8 @@
 
 # Want to help us make this template better? Share your feedback here: https://forms.gle/ybq9Krt8jtBL3iCk7
 
-ARG NODE_VERSION=22.18.0
-ARG PNPM_VERSION=11.18.0
+ARG NODE_VERSION=26.15.1
+ARG PNPM_VERSION=12.30.1
 
 ################################################################################
 # Use node image for base image for all stages.
@@ -46,7 +46,7 @@ RUN \
 ################################################################################
 # pre-build--source-code stage
 # This stage is used to build the source code of all web applications.
-FROM install-dependencies as pre-build--source-code
+FROM install-dependencies AS pre-build--source-code
 
 # Copy the rest of the source files into the image.
 COPY . .
@@ -59,7 +59,7 @@ RUN pnpm run build:apps
 FROM install-dependencies AS production
 
 # Set node environment.
-ENV NODE_ENV production
+ENV NODE_ENV=production
 
 # Copy the built source code from the pre-build stage.
 COPY --chown=node:node --from=pre-build--source-code /usr/src/web-app--react/apps/shell/dist ./apps/shell/dist
@@ -81,7 +81,7 @@ CMD ["pnpm", "run", "serve:apps"]
 FROM install-dependencies AS development
 
 # Set node environment.
-ENV NODE_ENV development
+ENV NODE_ENV=development
 
 # Copy the built source code from the pre-build stage.
 COPY --chown=node:node --from=pre-build--source-code /usr/src/web-app--react/apps/shell/dist ./apps/shell/dist

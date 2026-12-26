@@ -5,7 +5,7 @@ import type { AddressInfo, ListenOptions } from 'net';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
-import { runtimePathById } from '../../runtime/index.mjs';
+import { getActiveProxyRules, runtimePathById } from '../../runtime/index.mjs';
 import { consoleColorize } from '../../utils/console-colorize.mjs';
 import defaultExpressConfig from './express-base-app.config.json' with { type: 'json' };
 
@@ -67,6 +67,8 @@ class ExpressBaseApp {
     this.listenPort = listenPort;
 
     this.app = express();
+    // NOTE: tells nobody but an attacker what runs here
+    this.app.disable('x-powered-by');
 
     this.appUseStatic({
       serveStatics,
@@ -115,7 +117,7 @@ class ExpressBaseApp {
   private appUseProxyMiddleware({
     proxyConfigByPath = {},
   }: Pick<ExpressBaseAppConfig, 'proxyConfigByPath'>) {
-    Object.values(proxyConfigByPath).forEach((proxyConfig) => {
+    getActiveProxyRules(proxyConfigByPath).forEach((proxyConfig) => {
       this.app.use(createProxyMiddleware(proxyConfig));
     });
   }

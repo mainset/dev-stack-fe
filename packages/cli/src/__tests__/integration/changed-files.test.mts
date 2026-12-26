@@ -13,7 +13,7 @@ import {
   removeProjects,
   runCLI as runCLIWithArgs,
   writeFiles,
-} from './helpers/cli-project.mjs';
+} from '../helpers/cli-project.mjs';
 
 const REPOSITORY_NODE_MODULES_PATH = path.join(
   CLI_PACKAGE_PATH,

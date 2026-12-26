@@ -1,0 +1,162 @@
+// `ms-cli init`: what it writes, and what of it reaches npm.
+// They run the built CLI: `pnpm build` comes first.
+import { afterAll, describe, expect, it } from '@mainset/cli/test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {
+  CLI_PACKAGE_PATH,
+  createProject,
+  removeProjects,
+  runCLI,
+} from '../helpers/cli-project.mjs';
+
+const RUN__TIMEOUT_MS = 60_000;
+
+const REPOSITORY_PATH = path.join(CLI_PACKAGE_PATH, '../..');
+const TEMPLATES_PATH = 'src/commands/init/templates';
+const APP_TEMPLATE_PATH = path.join(
+  CLI_PACKAGE_PATH,
+  TEMPLATES_PATH,
+  'application',
+);
+const EXAMPLE_APP_PATH = path.join(REPOSITORY_PATH, 'apps/example-react');
+
+const readJson = (filePath: string) =>
+  JSON.parse(fs.readFileSync(filePath, 'utf8'));
+
+/** The files Git has in {folderPath}, or would after `git add`. */
+const listFiles = (folderPath: string) =>
+  execFileSync(
+    'git',
+    ['ls-files', '--cached', '--others', '--exclude-standard'],
+    { cwd: folderPath, encoding: 'utf8' },
+  )
+    .split('\n')
+    .filter(
+      (filePath) => filePath && fs.existsSync(path.join(folderPath, filePath)),
+    )
+    .sort();
+
+afterAll(removeProjects);
+
+describe('the templates of ms-cli init', { timeout: RUN__TIMEOUT_MS }, () => {
+  it('are all in the npm package', () => {
+    // NOTE: npm never packs a {.gitignore}, and obeys the ones it finds
+    const packed = JSON.parse(
+      execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+        cwd: CLI_PACKAGE_PATH,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        // NOTE: on Windows {npm} is a {.cmd} file, which only a shell starts
+        shell: process.platform === 'win32',
+      }),
+    );
+    const packedFiles = Object.values<{ files: { path: string }[] }>(packed)
+      .flatMap(({ files }) => files)
+      .map((file) => file.path);
+
+    expect(packedFiles).toEqual(
+      expect.arrayContaining(
+        listFiles(path.join(CLI_PACKAGE_PATH, TEMPLATES_PATH)).map(
+          (filePath) => `${TEMPLATES_PATH}/${filePath}`,
+        ),
+      ),
+    );
+  });
+
+  // NOTE: the example is built and tested here, the template is not: only as
+  // long as they are the same does the template work
+  it('create the app of apps/example-react', () => {
+    const templateFiles = listFiles(APP_TEMPLATE_PATH);
+
+    expect(templateFiles).toEqual(listFiles(EXAMPLE_APP_PATH));
+
+    for (const filePath of templateFiles) {
+      if (filePath !== 'package.json') {
+        expect(
+          fs.readFileSync(path.join(APP_TEMPLATE_PATH, filePath), 'utf8'),
+        ).toBe(fs.readFileSync(path.join(EXAMPLE_APP_PATH, filePath), 'utf8'));
+      }
+    }
+  });
+
+  it('install what the app uses, in the versions of this repository', () => {
+    const template = readJson(path.join(APP_TEMPLATE_PATH, 'package.json'));
+    const example = readJson(path.join(EXAMPLE_APP_PATH, 'package.json'));
+
+    // NOTE: up to the minor: before 1.0, `^0.7.0` takes any 0.7 and no 0.8
+    const toMinor = (version: string) => version.replace(/\.\d+$/u, '');
+    const mapMainsetVersions = (
+      { devDependencies, ...packageJson }: typeof example,
+      getVersion: (name: string, range: string) => string,
+    ) => ({
+      ...packageJson,
+      devDependencies: Object.fromEntries(
+        Object.entries<string>(devDependencies).map(([name, range]) => [
+          name,
+          name.startsWith('@mainset/')
+            ? toMinor(getVersion(name, range))
+            : range,
+        ]),
+      ),
+    });
+
+    expect(mapMainsetVersions(template, (_name, range) => range)).toEqual(
+      mapMainsetVersions(
+        example,
+        (name) =>
+          `^${readJson(path.join(REPOSITORY_PATH, name.replace('@mainset', 'packages'), 'package.json')).version}`,
+      ),
+    );
+  });
+});
+
+describe('ms-cli init', { timeout: RUN__TIMEOUT_MS }, () => {
+  it('creates an app, never over an existing folder', async () => {
+    const projectPath = createProject();
+    const { status } = await runCLI(projectPath, ['init', 'my-app']);
+
+    expect(status).toBe(0);
+    expect(
+      fs.readdirSync(path.join(projectPath, 'my-app'), { recursive: true }),
+    ).toEqual(expect.arrayContaining(['package.json', '.env.example']));
+
+    expect(await runCLI(projectPath, ['init', 'my-app'])).toMatchObject({
+      status: 1,
+    });
+  });
+
+  it('adds the configuration files, with nobody there to answer', async () => {
+    const projectPath = createProject();
+    const { status, output } = await runCLI(projectPath, [
+      ...['init', '--mode', 'config'],
+    ]);
+
+    expect(status).toBe(0);
+    expect(output).toContain('npm install -D @mainset/dev-stack-fe');
+    expect(fs.readdirSync(projectPath)).toEqual(
+      expect.arrayContaining([
+        '.gitignore',
+        '.husky',
+        'Dockerfile',
+        'eslint.config.mjs',
+      ]),
+    );
+    expect(fs.readdirSync(projectPath)).not.toContain('_gitignore');
+    // NOTE: written here, so not hidden from Git here
+    expect(
+      fs.readFileSync(path.join(projectPath, '.gitignore'), 'utf8'),
+    ).not.toContain('Dockerfile');
+  });
+
+  it('refuses a mode it does not have', async () => {
+    const { status, output } = await runCLI(createProject(), [
+      ...['init', 'my-lib', '--mode', 'package'],
+    ]);
+
+    expect(status).toBe(1);
+    expect(output).toContain('Allowed choices are application, config');
+  });
+});
