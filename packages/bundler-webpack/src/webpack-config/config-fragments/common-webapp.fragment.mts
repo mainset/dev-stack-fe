@@ -18,37 +18,11 @@ const createPublicAssetsCopyPlugin = (outputPath: string) =>
     ],
   });
 
-// eslint-disable-next-line no-lone-blocks
-{
-  /*
-// The entry point for Global styles
-const cssGlobalStylesEntry = path.join(
-  runtimePathById.src,
-  'styles',
-  'global.css',
-);
-const scssGlobalStylesEntry = path.join(
-  runtimePathById.src,
-  'styles',
-  'global.scss',
-);
-
-const defaultEntry: string[] = [];
-
-if (fs.existsSync(cssGlobalStylesEntry))
-  defaultEntry.push(cssGlobalStylesEntry);
-
-if (fs.existsSync(scssGlobalStylesEntry))
-  defaultEntry.push(scssGlobalStylesEntry);
-*/
-}
-
 // NOTE: no {entry} here: the app's files (global styles, browser entry) are paths, merged in
 // by the configs from {WebAppPaths}
 const COMMON_WEBAPP__WEBPACK_CONFIG_FRAGMENT: Configuration = merge(
   COMMON__WEBPACK_CONFIG_FRAGMENT,
   {
-    // entry: defaultEntry,
     output: {
       // NOTE: absolute, not webpack's default 'auto' — with 'auto',
       // html-webpack-plugin writes a RELATIVE script src ("js/main.js"), which

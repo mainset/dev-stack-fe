@@ -3,6 +3,8 @@ export {
   SSR_SCRIPTS_FILENAME,
   SSR_STYLESHEETS_FILENAME,
 } from './module-federation.chunk.mjs';
+export { generateModuleFederationWebpackConfig } from './generate-module-federation-webpack-config.mjs';
+export type { GenerateModuleFederationWebpackConfigOptions } from './generate-module-federation-webpack-config.mjs';
 export {
   generateModuleFederationCommonWebpackConfigFragment,
   generateModuleFederationSSRContainerWebpackConfig,
