@@ -79,6 +79,7 @@ These packages run on developers' machines and in CI, next to their keys.
 4. **The cheapest kind that proves it:** a unit test for a rule, an integration test for a command and what it writes, an e2e test for a new app from `init` to its page.
 5. **Check results, not calls.** Fake only what isn't ours. A security test has to fail when its check is removed.
 6. **Coverage: never under 95%** of the lines and of the branches, in each file you add or change: `pnpm test:changed` fails below it. The minimum is fixed: it doesn't follow what the repository has today, and a small fix or an old file is no exception. A file you touch that is under it gets its missing tests in the same pull request. Never lower the number, take a file out of the count or hide a line from it: split code that a test can't reach until it can. The count doesn't see a program that a test starts, so a command's code is also called directly, by a unit test. Only the owner makes an exception.
+7. **Run only the tests of what you changed.** While you write: the test file you work on, `pnpm test <path>`. Before the pull request: `pnpm test:changed`, once. It runs the tests that use a changed file and checks its coverage; when `package.json` or the test setup changed, it runs everything by itself. After a later fix: only the tests of that fix. Never run the whole suite to finish a task: only when the owner asks.
 
 Where tests are, and what they import: [Conventions](#conventions).
 
@@ -114,7 +115,7 @@ The packages are released apart from each other. `@mainset/cli` and `@mainset/bu
 4. **Commits** are [Conventional Commits](packages/dev-stack-fe/docs/commits.md) with the package as the scope, and say what changes for the user: `fix(bundler-webpack): a remote that failed is tried again`. Lines have 100 characters at most.
 5. **The author of a commit is who wrote it.** An AI agent never commits as the computer's git user. Claude is `Claude <noreply@anthropic.com>`; another AI uses its own name and its vendor's address. Check `git var GIT_AUTHOR_IDENT` before the first commit.
 6. **The GitHub App `mainset--dev` opens and merges pull requests,** never a person's account and never as the author. `gh auth status` has to show a `[bot]`.
-7. **Before a pull request:** lint, build, tests and coverage, and the end-to-end tests if you changed the servers, the bundler or `init`. GitHub runs its checks only when started by hand, so nobody else will notice.
+7. **Before a pull request:** lint, build, `pnpm test:changed`, and the end-to-end tests if you changed the servers, the bundler or `init`. GitHub runs its checks only when started by hand, so nobody else will notice.
 8. **Merging:**
    - a feature becomes one commit;
    - small bug fixes, up to five in one pull request, stay one commit each;

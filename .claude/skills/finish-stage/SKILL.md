@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 Finish the work we did, in every repository it touched. Arguments: $ARGUMENTS
 
-1. **Check.** Everything `AGENTS.md` lists under "Before a pull request". Each scenario of the stage has its test. Fix what fails. If you can't, stop here and show the output.
+1. **Check.** Everything `AGENTS.md` lists under "Before a pull request". Of the tests, only those of what changed, never the whole suite; what passed and hasn't changed since isn't run again. Each scenario of the stage has its test. Fix what fails. If you can't, stop here and show the output.
 2. **Review the diff** as if someone else wrote it: security, leftovers, code that already existed elsewhere, the rules of `AGENTS.md`. If it touches what "Security" in `AGENTS.md` names, let an agent that didn't write it review it too (in Claude Code: `/security-review`). Nothing private is in the diff, the commits or the pull request.
 3. **Update** the docs: how to use it, and what was decided.
 4. **Push and open the pull requests,** in all the repositories, as the GitHub App `mainset--dev`. Each says what changes for the user, how it was checked, and which scenarios it covers.
@@ -26,7 +26,7 @@ Finish the work we did, in every repository it touched. Arguments: $ARGUMENTS
    gh pr merge <number> --rebase
    ```
 
-   If the rebase brought in changes of others, run the checks again before the push. After the merge, `git log -1 --format='%an' origin/main` has to name who wrote it, not the app.
+   If the rebase brought in changes of others to a package you changed, run its types and `pnpm test:changed` again before the push. After the merge, `git log -1 --format='%an' origin/main` has to name who wrote it, not the app.
 
 6. **Sync.** Pull `main` in each local checkout, and check that it holds everything: `git diff <your branch> origin/main` shows only what others merged. If a checkout has someone's branch or changes, leave it and say so.
 7. **Clean up,** on GitHub and here: branches, worktrees, dev servers and containers of this work, with those of your agents. Then `git worktree list` and `git branch -vv` in each repository, for what other chats left behind:
