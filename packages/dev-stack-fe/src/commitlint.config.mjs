@@ -9,3 +9,4 @@ const mainsetCommitlintConfig = {
 };
 
 export { mainsetCommitlintConfig };
+export default mainsetCommitlintConfig;

@@ -20,6 +20,7 @@
     "!src/**/__tests__"
   ],
   "exports": {
+    "./tsconfig--base": "./src/typescript/tsconfig.json",
     "./tsconfig--esm": "./src/typescript/tsconfig.esm.json",
     "./tsconfig--bundler": "./src/typescript/tsconfig.bundler.json",
     "./tsconfig--type-only": "./src/typescript/tsconfig.type-only.json",

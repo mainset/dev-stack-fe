@@ -17,4 +17,5 @@ const mainsetPrettierConfig = {
   importOrderSortSpecifiers: true,
 };
 
+export { mainsetPrettierConfig };
 export default mainsetPrettierConfig;
