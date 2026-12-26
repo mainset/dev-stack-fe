@@ -198,9 +198,9 @@ const ssrServerConfig: SSRConfigParams = {
 export default ssrServerConfig;
 ```
 
-Without `buildRemoteHeadTags` the remote's part shows unstyled until its scripts run.
+Without `buildRemoteHeadTags` the remote's part shows unstyled until its scripts run. In development it does so with it too: styles are in the scripts there, and the list of files is empty. Look at a production build.
 
-Start both with `--serveMode ssr`, or without the option. The host waits for the remote's first build. If it can't reach the remote's dev server, it starts without it after 30 seconds. When the remote changes, the host's server starts again with the new code and the open pages reload.
+Start both with `--serveMode ssr`, or without the option. The host waits for the remote's first build. If it can't reach the remote's dev server, it starts without it after 30 seconds. A remote that stops while you work holds the next page as long. When the remote changes, the host's server starts again with the new code and the open pages reload.
 
 To send only the CSS each page uses, add [critical CSS](./critical-css.md): `inlineCriticalCss` takes the remotes' styles too.
 
@@ -214,6 +214,35 @@ import './app.module.scss';
 
 import(/* webpackPreload: true */ './bootstrap');
 ```
+
+## When a remote is down
+
+The `import()` of a remote that can't be loaded fails, and with it everything that waits for it: the server answers 500, the browser shows an empty page. Give it something to show instead:
+
+```tsx
+// src/app.tsx of the host
+const loadCatalog = () =>
+  import('catalog/ProductList').catch((error: unknown) => {
+    console.error('The catalog is not available.', error);
+
+    return { ProductList: () => <p>The catalog is not available.</p> };
+  });
+
+export const loadApp = async () => {
+  const { ProductList } = await loadCatalog();
+
+  return (
+    <main>
+      <h1>Store</h1>
+      <ProductList />
+    </main>
+  );
+};
+```
+
+- Every `import()` tries again. A host that calls it for each page, as here, shows the remote as soon as it is back, without a restart.
+- A server that has loaded the remote before keeps its code, and renders it while the remote is down. The browser can't load it then: it shows the fallback, and React reports that the two differ (error 418).
+- For TypeScript, the fallback of a component with props takes the same ones: `({ title }: { title: string }) => …`.
 
 ## A remote only the browser loads
 
@@ -243,7 +272,18 @@ export default generateModuleFederationWebpackConfig({
 import { Suspense, lazy } from 'react';
 
 const ChatWidget = lazy(async () => {
-  const { ChatWidget } = await import('chat/ChatWidget');
+  const { ChatWidget } = await import('chat/ChatWidget').catch(
+    (error: unknown) => {
+      // The server never has the chat: it sends the "Loading…" below
+      if (typeof window === 'undefined') {
+        throw error;
+      }
+
+      // Suspense doesn't catch a failed import: without this, a chat that is
+      // down takes the whole page with it
+      return { ChatWidget: () => <p>The chat is not available.</p> };
+    },
+  );
 
   return { default: ChatWidget };
 });
@@ -255,7 +295,33 @@ export const Chat = () => (
 );
 ```
 
-On the server the `import()` fails on purpose, so the page has the fallback. In the browser React says that the server could not finish this part (error 419) and renders the widget. That is expected. A host whose remotes are all `browserOnly` needs no `config/ssr-server.entry.mts`.
+On the server the `import()` fails on purpose, so the page has the fallback. In the browser React says that the server could not finish this part (error 419, in development `Switched to client rendering`) and renders the widget. That is expected. A host whose remotes are all `browserOnly` needs no `config/ssr-server.entry.mts`.
+
+The chat itself is an app in [CSR mode](#client-rendering). Two settings of its dev server are for such a host:
+
+```js
+// config/webpack.config.mjs of the remote
+import { generateModuleFederationWebpackConfig } from '@mainset/bundler-webpack/module-federation';
+
+export default generateModuleFederationWebpackConfig(
+  {
+    name: 'chat',
+    exposes: { './ChatWidget': './src/chat-widget.tsx' },
+    shared: {
+      react: { singleton: true },
+      'react-dom': { singleton: true },
+    },
+  },
+  {
+    output: { publicPath: process.env.PUBLIC_PATH || 'http://localhost:3002/' },
+    devServer: {
+      allowedOrigins: ['http://localhost:3000'],
+      // React's message above would cover the host's page
+      client: { overlay: { runtimeErrors: false } },
+    },
+  },
+);
+```
 
 ## Options
 
@@ -308,6 +374,8 @@ A build in SSR mode writes all of this to `dist/public`:
 | `*.mjs`, next to it                               | hosts' servers, when needed | `ssrPublicPath`, or else `output.publicPath` | the server files  |
 | `ssr-stylesheets.json`, `ssr-scripts.json`        | hosts' servers              | the folder of `ssrServerEntry`               | the server files  |
 | `mf-manifest.json`, `mf-stats.json`, `@mf-types…` | tools                       | not needed in production                     | nothing           |
+
+A build in CSR mode has only the first and the last row, and writes them to `dist`.
 
 The simplest way: put the whole folder at one address that browsers and servers can both reach. With a CDN for browsers and an address inside your network for servers:
 
@@ -380,7 +448,7 @@ In SSR mode, [pass it to the server](../../cli/docs/proxy.md#who-reads-the-file)
 }
 ```
 
-It needs `typescript` where the app can find it. npm puts it there. With pnpm the build says `Cannot find module 'typescript/package.json'` and goes on without types. Then install the version these packages use: `pnpm add -D typescript@npm:@typescript/typescript6@^6.0.2`. A production build doesn't download types, so a check on a clean machine needs the second way.
+It needs `typescript` where the app can find it. If the build says `Cannot find module 'typescript/package.json'`, it goes on without types: install the version these packages use, `npm install -D typescript@npm:@typescript/typescript6@^6.0.2`. A production build doesn't download types, so a check on a clean machine needs the second way.
 
 **By hand:**
 
@@ -429,22 +497,22 @@ A host passes it the same way.
 
 ## Common mistakes
 
-| You see                                                                                       | Why                                                      | What to do                                                                                                                                                |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Cannot read properties of undefined (reading 'call')`, when the host's server starts         | A static import of a remote                              | `import()`                                                                                                                                                |
-| The same, in the browser                                                                      | Two apps have the same `name`                            | Give each its own                                                                                                                                         |
-| `RUNTIME-006`, `Invalid loadShareSync function call`                                          | A shared library is used before the apps agreed on it    | `src/index.ts` with only an `import()`. On the server: `ssr-server.entry.mts` as above                                                                    |
-| `RUNTIME-008`, and `ERR_BLOCKED_BY_RESPONSE.NotSameOrigin` in the browser's console           | The remote's CSR dev server refuses other origins        | `devServer.allowedOrigins` in the remote                                                                                                                  |
-| `RemotePublicPathCheckPlugin: output.publicPath is "/"`                                       | The remote has no address of its own                     | Set `output.publicPath` in the remote                                                                                                                     |
-| `RemoteStylesheetsPlugin: output.publicPath is "auto"`, and the same of `RemoteScriptsPlugin` | An address is needed for the lists of files              | The same                                                                                                                                                  |
-| `Module Federation remote "…" has no {ssrServerEntry}`                                        | A variable is missing, or only browsers load this remote | Set it, or `browserOnly: true`                                                                                                                            |
-| `an SSR host needs …/config/ssr-server.entry.mts`                                             | The file is missing                                      | [Add it](#server-rendering)                                                                                                                               |
-| `mf-manifest.json was not emitted`                                                            | `pluginOptions` has `manifest: false`                    | Leave it on in a remote                                                                                                                                   |
-| `No required version specified and unable to automatically determine one`                     | A shared library is not in the app's `package.json`      | Add it to `dependencies`                                                                                                                                  |
-| `buildRemoteHeadTags: … unavailable`, in the server's log                                     | The host's server can't reach the remote                 | Check `ssrServerEntry`. The page works, unstyled at first. The next request tries again                                                                   |
-| `self is not defined` or `window is not defined`, on the host's server                        | A module of the remote uses the browser while it loads   | Use it in an effect. For a library that only needs `self`: `Object.assign(globalThis, { self: globalThis });` as the first line of `ssr-server.entry.mts` |
-| `Can't resolve 'bufferutil'` or `'utf-8-validate'`, as a warning in development               | Optional packages of Module Federation's own tools       | Nothing                                                                                                                                                   |
-| A remote's fonts don't load                                                                   | Browsers ask for permission for fonts of another origin  | Send `Access-Control-Allow-Origin` with the remote's files. In development: [load them through the host](#fonts-of-a-remote-in-development)               |
+| You see                                                                                       | Why                                                      | What to do                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Cannot read properties of undefined (reading 'call')`, when the host's server starts         | A static import of a remote                              | `import()`                                                                                                                                                                                  |
+| The same, in the browser                                                                      | Two apps have the same `name`                            | Give each its own                                                                                                                                                                           |
+| `RUNTIME-006`, `Invalid loadShareSync function call`                                          | A shared library is used before the apps agreed on it    | `src/index.ts` with only an `import()`. On the server: `ssr-server.entry.mts` as above                                                                                                      |
+| `RUNTIME-008`, and `ERR_BLOCKED_BY_RESPONSE.NotSameOrigin` in the browser's console           | The remote's CSR dev server refuses other origins        | `devServer.allowedOrigins` in the remote                                                                                                                                                    |
+| `RemotePublicPathCheckPlugin: output.publicPath is "/"`                                       | The remote has no address of its own                     | Set `output.publicPath` in the remote                                                                                                                                                       |
+| `RemoteStylesheetsPlugin: output.publicPath is "auto"`, and the same of `RemoteScriptsPlugin` | An address is needed for the lists of files              | The same                                                                                                                                                                                    |
+| `Module Federation remote "…" has no {ssrServerEntry}`                                        | A variable is missing, or only browsers load this remote | Set it, or `browserOnly: true`                                                                                                                                                              |
+| `an SSR host needs …/config/ssr-server.entry.mts`                                             | The file is missing                                      | [Add it](#server-rendering)                                                                                                                                                                 |
+| `mf-manifest.json was not emitted`                                                            | `pluginOptions` has `manifest: false`                    | Leave it on in a remote                                                                                                                                                                     |
+| `No required version specified and unable to automatically determine one`                     | A shared library is not in the app's `package.json`      | Add it to `dependencies`                                                                                                                                                                    |
+| `buildRemoteHeadTags: … unavailable`, in the server's log                                     | The host's server can't reach the remote                 | Check `ssrServerEntry`. If only the lists of files are missing, the page works, unstyled at first. If the remote is down, see [above](#when-a-remote-is-down). The next request tries again |
+| `self is not defined` or `window is not defined`, on the host's server                        | A module of the remote uses the browser while it loads   | Use it in an effect. For a library that only needs `self`: `Object.assign(globalThis, { self: globalThis });` as the first line of `ssr-server.entry.mts`                                   |
+| `Can't resolve 'bufferutil'` or `'utf-8-validate'`, as a warning in development               | Optional packages of Module Federation's own tools       | Nothing                                                                                                                                                                                     |
+| A remote's fonts don't load                                                                   | Browsers ask for permission for fonts of another origin  | Send `Access-Control-Allow-Origin` with the remote's files. In development: [load them through the host](#fonts-of-a-remote-in-development)                                                 |
 
 ## Reference
 
@@ -549,20 +617,21 @@ A remote leaves its server's config as it is and adds a third one: `generateModu
 
 What they set, and why:
 
-| Part          | Sets                                                                    | Because                                                                                                 |
-| ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Every build   | `output.uniqueName`: the app's `name`                                   | webpack names a global list of loaded files after it. Two apps with one list break each other           |
-|               | `watchOptions.ignored`: `node_modules`, `dist`, `.mf`                   | Module Federation writes there on every build. With polling, that starts the next build, without end    |
-| Browser       | `ModuleFederationPlugin` with `experiments.asyncStartup`                | Without it the entry uses shared libraries too early: `RUNTIME-006`                                     |
-|               | `remoteEntry.js`, for a remote                                          | The file hosts load                                                                                     |
-| Host's server | `config/ssr-server.entry.mts` as the entry                              | The server's code uses `react-dom/server` at once, so it has to start after the libraries are agreed on |
-|               | `eager: true` on every shared library                                   | The server uses them as soon as it starts. It needs both this and `webpackMode: "eager"`                |
-|               | `target: 'async-node'`, `NodeFederationPlugin`, `StreamingTargetPlugin` | They load the remotes' files over HTTP, not from the disk                                               |
-| Container     | `target: false`                                                         | `node` would load the parts of a module from the host's disk                                            |
-|               | `library.type: 'commonjs-module'`                                       | The host's server runs the file as a CommonJS module and reads `module.exports`                         |
-|               | Output in `dist/public`                                                 | The file has to be served                                                                               |
-|               | A hash in the names of the `*.mjs` files                                | A server that runs since before a deploy still gets the files it knows                                  |
-|               | `manifest: false`                                                       | The browser's build writes `mf-manifest.json` in the same folder. Two at once broke the file            |
+| Part          | Sets                                                                    | Because                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Every build   | `output.uniqueName`: the app's `name`                                   | webpack names a global list of loaded files after it. Two apps with one list break each other                           |
+|               | `output.strictModuleExceptionHandling`                                  | Without it, an `import()` of a remote that failed once gives an empty module from then on, also when the remote is back |
+|               | `watchOptions.ignored`: `node_modules`, `dist`, `.mf`                   | Module Federation writes there on every build. With polling, that starts the next build, without end                    |
+| Browser       | `ModuleFederationPlugin` with `experiments.asyncStartup`                | Without it the entry uses shared libraries too early: `RUNTIME-006`                                                     |
+|               | `remoteEntry.js`, for a remote                                          | The file hosts load                                                                                                     |
+| Host's server | `config/ssr-server.entry.mts` as the entry                              | The server's code uses `react-dom/server` at once, so it has to start after the libraries are agreed on                 |
+|               | `eager: true` on every shared library                                   | The server uses them as soon as it starts. It needs both this and `webpackMode: "eager"`                                |
+|               | `target: 'async-node'`, `NodeFederationPlugin`, `StreamingTargetPlugin` | They load the remotes' files over HTTP, not from the disk                                                               |
+| Container     | `target: false`                                                         | `node` would load the parts of a module from the host's disk                                                            |
+|               | `library.type: 'commonjs-module'`                                       | The host's server runs the file as a CommonJS module and reads `module.exports`                                         |
+|               | Output in `dist/public`                                                 | The file has to be served                                                                                               |
+|               | A hash in the names of the `*.mjs` files                                | A server that runs since before a deploy still gets the files it knows                                                  |
+|               | `manifest: false`                                                       | The browser's build writes `mf-manifest.json` in the same folder. Two at once broke the file                            |
 
 ### Plugins
 
@@ -588,6 +657,7 @@ What to keep when you leave webpack, for example for Vite:
 | An `import()` before shared libraries are used                         | They have to be agreed on first                    | In the browser and on the server                                                                                                                       |
 | Full addresses for a remote's files, one for browsers, one for servers | They load on another origin, or in another process | Vite: `base`, and another one for the server's build                                                                                                   |
 | A build of the remote that Node loads over HTTP                        | The host's server renders it                       | Check that the new runtime can load parts of a module over HTTP                                                                                        |
+| A failed `import()` of a remote is tried again                         | A host's server fails until its restart            | Start the host first, then the remote                                                                                                                  |
 | UTF-8 decoded across packets                                           | Broken characters, then hydration errors           | Test it with a long file of non-Latin text                                                                                                             |
 | A list of the CSS and scripts each exposed module starts with          | Unstyled markup, scripts found one by one          | From the Module Federation manifest, or Vite's `build.manifest`                                                                                        |
 | CSS that is on the page counts as loaded                               | No second download after hydration                 | Learn how the new loader looks for it. webpack: `<link href>` or `<style data-href>`                                                                   |

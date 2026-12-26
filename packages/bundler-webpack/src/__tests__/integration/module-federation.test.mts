@@ -83,7 +83,7 @@ const CHAT__REMOTE = `{ webappEntry: 'https://cdn.example.test/chat/remoteEntry.
 afterAll(removeApps);
 
 describe.concurrent('Module Federation', { timeout: RUN__TIMEOUT_MS }, () => {
-  it("renders a remote's page on the host's server, not a browser-only one", async () => {
+  it("renders a remote's page on the host's server once it is up, not a browser-only one", async () => {
     const remotePort = await getFreePort();
     const remotePath = createApp(createRemoteFiles(remotePort));
     const hostPath = createApp({
@@ -97,7 +97,9 @@ describe.concurrent('Module Federation', { timeout: RUN__TIMEOUT_MS }, () => {
       }`),
       'src/app.ts': `
         export const renderApp = async () => {
-          const { renderPage } = await import('shop/page');
+          const { renderPage } = await import('shop/page').catch(() => ({
+            renderPage: async () => 'the shop is down',
+          }));
           const chat = await import('chat/widget').catch((error: Error) => error.message);
 
           return \`<main>\${await renderPage()}</main><aside>\${chat}</aside>\`;
@@ -105,10 +107,16 @@ describe.concurrent('Module Federation', { timeout: RUN__TIMEOUT_MS }, () => {
     });
 
     await Promise.all([buildApp(remotePath), buildApp(hostPath)]);
+    const host = await serveApp(hostPath);
+
+    // NOTE: twice: webpack kept the module that had thrown, without its exports,
+    // and the second import of it "succeeded"
+    expect(await host.fetchPage('/')).toContain('the shop is down');
+    expect(await host.fetchPage('/')).toContain('the shop is down');
+
     const remote = await serveApp(remotePath, [], { PORT: String(remotePort) });
     expect(await remote.fetchPage('/')).toBe('the shop alone');
 
-    const host = await serveApp(hostPath);
     const html = await host.fetchPage('/');
 
     expect(html).toContain('loaded lazily from the remote');
