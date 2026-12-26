@@ -8,7 +8,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mainset/dev-stack-fe.git"
+    "url": "https://github.com/mainset/dev-stack-fe.git",
+    "directory": "packages/toolkit-js"
   },
   "license": "CC-BY-NC-4.0",
   "author": "yevhen uzhva",
@@ -21,17 +22,16 @@
     ".": {
       "types": "./dist/types/index.d.mts",
       "import": "./dist/esm/index.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "ms-cli source-code --exec compile",
-    "dev": "cross-env NODE_ENV=development ms-cli source-code --exec watch"
+    "dev": "cross-env NODE_ENV=development ms-cli source-code --exec watch",
+    "test": "ms-cli test"
   },
   "devDependencies": {
     "@mainset/cli": "workspace:^",
     "@mainset/dev-stack-fe": "workspace:^"
-  },
-  "peerDependencies": {
-    "@mainset/dev-stack-fe": ">=0.3.0 <1.0.0"
   }
 }

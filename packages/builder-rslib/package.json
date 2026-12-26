@@ -8,7 +8,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mainset/dev-stack-fe.git"
+    "url": "https://github.com/mainset/dev-stack-fe.git",
+    "directory": "packages/builder-rslib"
   },
   "license": "CC-BY-NC-4.0",
   "author": "yevhen uzhva",
@@ -23,7 +24,8 @@
       "types": "./dist/types/index.d.mts",
       "import": "./dist/esm/index.mjs"
     },
-    "./global-types": "./src/@types/bundler.d.ts"
+    "./global-types": "./src/@types/bundler.d.ts",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "ms-cli source-code --exec compile",
@@ -31,18 +33,17 @@
     "test": "ms-cli test"
   },
   "dependencies": {
+    "@mainset/toolkit-js": "workspace:^",
     "@rsbuild/plugin-react": "^2.1.1",
     "@rsbuild/plugin-sass": "^2.1.0",
     "@rslib/core": "^1.1.3"
   },
   "devDependencies": {
     "@mainset/cli": "workspace:^",
-    "@mainset/dev-stack-fe": "workspace:^",
-    "@mainset/toolkit-js": "workspace:^"
+    "@mainset/dev-stack-fe": "workspace:^"
   },
   "peerDependencies": {
     "@mainset/cli": ">=0.8.0 <1.0.0",
-    "@mainset/dev-stack-fe": ">=0.3.0 <1.0.0",
-    "@mainset/toolkit-js": ">=0.2.2 <1.0.0"
+    "@mainset/dev-stack-fe": ">=0.3.0 <1.0.0"
   }
 }

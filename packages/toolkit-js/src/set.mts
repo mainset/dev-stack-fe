@@ -1,3 +1,13 @@
+// NOTE: they lead out of the object, to a prototype every object shares: a path
+// that comes from outside (a form, a URL) could change all of them
+const PROTOTYPE_KEYS = ['__proto__', 'constructor', 'prototype'];
+
+/**
+ * Sets a nested value in {obj} itself, and returns it. The objects and arrays
+ * missing on the way are created. A path through a prototype changes nothing.
+ *
+ * Example: set({}, 'users[0].name', 'Ada'); // { users: [{ name: 'Ada' }] }
+ */
 function set<T extends object, V = unknown>(
   obj: T,
   path: string | (string | number)[],
@@ -11,6 +21,10 @@ function set<T extends object, V = unknown>(
   const keys: (string | number)[] = Array.isArray(path)
     ? path
     : path.match(/[^.[\]]+/gu) || [];
+
+  if (keys.some((key) => PROTOTYPE_KEYS.includes(String(key)))) {
+    return obj;
+  }
 
   let current: Record<string | number, unknown> = obj as Record<
     string | number,

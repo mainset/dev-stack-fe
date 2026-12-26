@@ -234,6 +234,9 @@ importers:
 
   packages/builder-rslib:
     dependencies:
+      '@mainset/toolkit-js':
+        specifier: workspace:^
+        version: link:../toolkit-js
       '@rsbuild/plugin-react':
         specifier: ^2.1.1
         version: 2.1.1(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.3.7(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))
@@ -250,9 +253,6 @@ importers:
       '@mainset/dev-stack-fe':
         specifier: workspace:^
         version: link:../dev-stack-fe
-      '@mainset/toolkit-js':
-        specifier: workspace:^
-        version: link:../toolkit-js
 
   packages/bundler-webpack:
     dependencies:
