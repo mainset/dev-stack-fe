@@ -43,7 +43,8 @@
     "./playwright": {
       "types": "./dist/types/testing/playwright.config.d.mts",
       "default": "./dist/esm/testing/playwright.config.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "bin": {
     "ms-cli": "./dist/esm/mainset-cli.mjs"
