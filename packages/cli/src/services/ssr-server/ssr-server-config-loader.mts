@@ -86,4 +86,9 @@ async function importSSRServerConfig(): Promise<SSRConfigParams> {
 const ssrServerConfig: SSRConfigParams = await importSSRServerConfig();
 
 export { ssrServerConfig };
-export type { SSRConfigParams, SSRRenderParams, SSRRenderResult };
+export type {
+  SSRConfigParams,
+  SSRRenderCookie,
+  SSRRenderParams,
+  SSRRenderResult,
+};

@@ -3,13 +3,14 @@ import { Command, Option } from 'commander';
 import { initProcessCatchErrorLogger } from '../utils/index.mjs';
 import {
   execImmediatePurgeDist,
+  execImmediateTypeScriptCheckSourceCode,
   execImmediateTypeScriptCompileSourceCode,
   getTscCLICommandPath,
   runStreamingTypeScriptCompileSourceCode,
 } from './process-runner-chunks/index.mjs';
 import { resolveCustomConfigPath } from './resolve-config-path.mjs';
 
-const SOURCE_CODE_EXEC_TYPES = ['compile', 'watch'] as const;
+const SOURCE_CODE_EXEC_TYPES = ['compile', 'watch', 'check'] as const;
 
 interface SourceCodeOptions {
   exec: (typeof SOURCE_CODE_EXEC_TYPES)[number];
@@ -19,7 +20,7 @@ interface SourceCodeOptions {
 function registerSourceCodeCommand(program: Command) {
   program
     .command('source-code')
-    .description('Compile or watch a package with TypeScript')
+    .description('Compile, watch or type-check a package with TypeScript')
     .addOption(
       new Option('-e, --exec <type>', 'Execution mode')
         .choices(SOURCE_CODE_EXEC_TYPES)
@@ -49,6 +50,14 @@ function registerSourceCodeCommand(program: Command) {
           // A source file deleted since then keeps its stale output until the
           // next build.
           runStreamingTypeScriptCompileSourceCode(compileParams);
+
+          return;
+        }
+
+        if (exec === 'check') {
+          execImmediateTypeScriptCheckSourceCode(compileParams);
+
+          console.log('\n✅ Type check completed successfully\n');
 
           return;
         }

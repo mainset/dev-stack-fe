@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 const CLI_PACKAGE_PATH = fileURLToPath(new URL('../../../', import.meta.url));
 const CLI_ENTRY_PATH = path.join(CLI_PACKAGE_PATH, 'dist/esm/mainset-cli.mjs');
 
+/** Set by the package manager that runs a command: its name and version. */
+const PACKAGE_MANAGER_ENV = 'npm_config_user_agent';
+
 const projects: string[] = [];
 
 function writeFiles(projectPath: string, files: Record<string, string>) {
@@ -124,12 +127,14 @@ function spawnNode(
   args: string[],
   env: Record<string, string | undefined> = {},
 ) {
-  // NOTE: not this test run's own kind, nor its {NODE_ENV}
+  // NOTE: not this test run's own kind, its {NODE_ENV}, nor the package manager
+  // that started it
   const childEnv: Record<string, string | undefined> = {
     ...process.env,
     NO_COLOR: '1',
     MS_CLI__TEST_KIND: undefined,
     NODE_ENV: undefined,
+    [PACKAGE_MANAGER_ENV]: undefined,
     ...env,
   };
 
@@ -202,6 +207,7 @@ export {
   fetchOnceUp,
   getFreePort,
   linkPackages,
+  PACKAGE_MANAGER_ENV,
   readFakeToolCalls,
   removeProjects,
   runCLI,

@@ -7,7 +7,10 @@ import path from 'node:path';
 
 import {
   CLI_PACKAGE_PATH,
+  PACKAGE_MANAGER_ENV,
+  createFakeTool,
   createProject,
+  readFakeToolCalls,
   removeProjects,
   runCLI,
 } from '../helpers/cli-project.mjs';
@@ -150,6 +153,90 @@ describe('ms-cli init', { timeout: RUN__TIMEOUT_MS }, () => {
       fs.readFileSync(path.join(projectPath, '.gitignore'), 'utf8'),
     ).not.toContain('Dockerfile');
   });
+
+  it.each([
+    ['the lock file', { 'pnpm-lock.yaml': '' }, [], 'pnpm add -D @mainset'],
+    [
+      "a workspace's root",
+      { 'pnpm-lock.yaml': '', 'pnpm-workspace.yaml': '' },
+      [],
+      'pnpm add -D -w @mainset',
+    ],
+    [
+      'the option',
+      { 'pnpm-lock.yaml': '' },
+      ['--package-manager', 'yarn'],
+      'yarn add -D @mainset',
+    ],
+  ])(
+    'names the package manager of the project, by %s',
+    async (_by, files, args, command) => {
+      const { output } = await runCLI(createProject(files), [
+        ...['init', '--mode', 'config', '--no-install'],
+        ...args,
+      ]);
+
+      expect(output).toContain(command);
+    },
+  );
+
+  it('names the package manager that runs it, in a new project', async () => {
+    const { output } = await runCLI(
+      createProject(),
+      ['init', '--mode', 'config', '--no-install'],
+      { [PACKAGE_MANAGER_ENV]: 'bun/1.3.0 npm/? node/v26.15.1' },
+    );
+
+    expect(output).toContain('bun add -D @mainset');
+  });
+
+  it('keeps the files of the project when asked', async () => {
+    const projectPath = createProject({ 'eslint.config.mjs': '// mine' });
+    const readConfig = () =>
+      fs.readFileSync(path.join(projectPath, 'eslint.config.mjs'), 'utf8');
+
+    const { output } = await runCLI(projectPath, [
+      ...['init', '--mode', 'config', '--keep-existing'],
+    ]);
+
+    expect(output).toContain('Kept as they are: eslint.config.mjs');
+    expect(readConfig()).toBe('// mine');
+    expect(fs.existsSync(path.join(projectPath, 'Dockerfile'))).toBe(true);
+
+    await runCLI(projectPath, ['init', '--mode', 'config']);
+
+    expect(readConfig()).not.toBe('// mine');
+  });
+
+  // NOTE: on Windows a command on the PATH is a {.cmd} file
+  it.skipIf(process.platform === 'win32').each([0, 1])(
+    'installs without asking, and exits as the package manager does: %d',
+    async (exitCode) => {
+      const projectPath = createProject(
+        createFakeTool('fake-npm', { name: 'npm', binName: 'npm', exitCode }),
+      );
+      const binPath = path.join(projectPath, 'bin');
+
+      fs.mkdirSync(binPath);
+      fs.writeFileSync(
+        path.join(binPath, 'npm'),
+        `#!/bin/sh\nexec '${process.execPath}' '${projectPath}/fake-npm/bin/tool.js' "$@"\n`,
+        { mode: 0o755 },
+      );
+
+      const { status, output } = await runCLI(
+        projectPath,
+        ['init', '--mode', 'config', '--yes', '--package-manager', 'npm'],
+        { PATH: `${binPath}${path.delimiter}${process.env.PATH}` },
+      );
+
+      expect(readFakeToolCalls(projectPath)).toMatchObject([
+        { args: expect.arrayContaining(['install', '-D', 'eslint']) },
+      ]);
+      expect(status).toBe(exitCode);
+      expect(output.includes('installed successfully')).toBe(exitCode === 0);
+    },
+  );
 
   it('refuses a mode it does not have', async () => {
     const { status, output } = await runCLI(createProject(), [

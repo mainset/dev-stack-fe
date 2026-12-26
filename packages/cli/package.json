@@ -26,7 +26,8 @@
     },
     "./process-env-type": "./dist/types/@types/process.env.d.ts",
     "./ssr-server": {
-      "types": "./dist/types/services/ssr-server/index.d.mts"
+      "types": "./dist/types/services/ssr-server/index.d.mts",
+      "default": "./dist/esm/services/ssr-server/index.mjs"
     },
     "./test": {
       "types": "./dist/types/testing/test.d.mts",
@@ -61,7 +62,6 @@
     "@dotenvx/dotenvx": "^2.38.2",
     "@types/node": "^26.6.12",
     "commander": "^15.1.0",
-    "cross-env": "^10.1.0",
     "express": "^5.3.0",
     "http-proxy-middleware": "^4.2.2"
   },
@@ -75,7 +75,8 @@
   "devDependencies": {
     "@mainset/dev-stack-fe": "workspace:^",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.12"
+    "@types/node": "^26.6.12",
+    "cross-env": "^10.1.0"
   },
   "peerDependencies": {
     "@mainset/dev-stack-fe": ">=0.3.0 <1.0.0"

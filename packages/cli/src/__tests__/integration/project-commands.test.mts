@@ -203,6 +203,38 @@ describe.concurrent(
 );
 
 describe.concurrent(
+  'ms-cli web-app --exec serve --serveMode csr',
+  { timeout: RUN__TIMEOUT_MS },
+  () => {
+    it.each([
+      [[], ['--open']],
+      [['--no-open'], []],
+    ])('opens the browser unless told not to: %j', async (args, openArgs) => {
+      const projectPath = createProject({
+        ...HOISTED_WEBPACK,
+        'config/webpack.config.mjs': 'export default {};',
+      });
+
+      await runCLI(projectPath, [
+        ...['web-app', '--exec', 'serve', '--serveMode', 'csr'],
+        ...args,
+      ]);
+
+      expect(readFakeToolCalls(projectPath)).toMatchObject([
+        {
+          args: [
+            'serve',
+            '--config',
+            path.join(projectPath, 'config/webpack.config.mjs'),
+            ...openArgs,
+          ],
+        },
+      ]);
+    });
+  },
+);
+
+describe.concurrent(
   'ms-cli web-app --exec serve-static',
   { timeout: RUN__TIMEOUT_MS },
   () => {
@@ -243,6 +275,61 @@ describe.concurrent(
       } finally {
         server.kill();
       }
+    });
+
+    it('listens on PORT when the config names no port', async () => {
+      const port = await getFreePort();
+      const server = startCLI(
+        createProject({ 'dist/index.html': '<p>the app</p>' }),
+        ['web-app', '--exec', 'serve-static', '--serveMode', 'csr'],
+        { PORT: String(port) },
+      );
+
+      try {
+        const response = await fetchOnceUp(`http://localhost:${port}/`);
+
+        expect(await response.text()).toContain('the app');
+      } finally {
+        server.kill();
+      }
+    });
+
+    it('refuses a PORT that is not one', async () => {
+      const { status, output } = await runCLI(
+        createProject(),
+        ['web-app', '--exec', 'serve-static', '--serveMode', 'csr'],
+        { PORT: '3000 ' },
+      );
+
+      expect(status).toBe(1);
+      expect(output).toContain('PORT is not a port: "3000 "');
+    });
+
+    it('listens only on the address of the config', async () => {
+      const port = await getFreePort();
+      const server = startCLI(
+        createProject({
+          'dist/index.html': '<p>the app</p>',
+          'config/serve-static.config.json': JSON.stringify({
+            listenPort: port,
+            listenHost: '127.0.0.1',
+          }),
+        }),
+        ['web-app', '--exec', 'serve-static', '--serveMode', 'csr'],
+      );
+      const exit = waitForExit(server);
+
+      try {
+        await fetchOnceUp(`http://127.0.0.1:${port}/`);
+        // NOTE: IPv6's own loopback: a server on every address answers there
+        await expect(fetch(`http://[::1]:${port}/`)).rejects.toThrow();
+      } finally {
+        server.kill();
+      }
+
+      expect((await exit).output).toContain(
+        `listening at http://127.0.0.1:${port}`,
+      );
     });
 
     it('starts without the target of a proxy rule, and says so', async () => {
@@ -375,6 +462,29 @@ describe.concurrent('ms-cli source-code', { timeout: RUN__TIMEOUT_MS }, () => {
     expect(readFakeToolCalls(projectPath)).toMatchObject([
       { tool: 'tsc', args: ['--project', configPath] },
     ]);
+  });
+
+  it('checks the types, and keeps the last build', async () => {
+    const projectPath = createProject({
+      ...HOISTED_TSC,
+      ...BUILT_FILE,
+      'tsconfig.json': '{}',
+    });
+    const { status } = await runCLI(projectPath, [
+      ...['source-code', '--exec', 'check'],
+    ]);
+
+    expect(status).toBe(0);
+    expect(readFakeToolCalls(projectPath)).toMatchObject([
+      {
+        args: [
+          '--project',
+          path.join(projectPath, 'tsconfig.json'),
+          '--noEmit',
+        ],
+      },
+    ]);
+    expect(hasBuiltFile(projectPath)).toBe(true);
   });
 
   it('refuses a config that does not exist, and keeps the last build', async () => {

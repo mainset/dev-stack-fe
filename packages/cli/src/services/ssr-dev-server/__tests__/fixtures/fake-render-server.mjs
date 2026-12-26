@@ -41,7 +41,10 @@ server.listen(
   ssrDevRender.listenOptions.port,
   ssrDevRender.listenOptions.hostname,
   () => {
-    ssrDevRender.reportListening(server.address(), 4321);
+    ssrDevRender.reportListening(server.address(), {
+      listenPort: 4321,
+      listenHost: '127.0.0.1',
+    });
 
     if (behavior.startsWith('crash-after:')) {
       setTimeout(() => process.exit(4), Number(behavior.split(':')[1]));

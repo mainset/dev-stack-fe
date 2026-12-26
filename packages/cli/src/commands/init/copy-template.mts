@@ -24,12 +24,18 @@ const toProjectFilePath = (templateFilePath: string) => {
   );
 };
 
-/** Writes the files of a template into {targetPath}, over the ones there. */
+/**
+ * Writes the files of a template into {targetPath}, over the ones there or,
+ * with {keepExisting}, only the missing ones. Returns the files it kept.
+ */
 function copyTemplate(
   templateName: 'application' | 'configuration',
   targetPath: string,
+  { keepExisting = false } = {},
 ) {
   const templatePath = path.join(TEMPLATES_PATH, templateName);
+
+  const keptFilePaths: string[] = [];
 
   fs.readdirSync(templatePath, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -37,14 +43,20 @@ function copyTemplate(
       path.relative(templatePath, path.join(entry.parentPath, entry.name)),
     )
     .forEach((templateFilePath) => {
-      const filePath = path.join(
-        targetPath,
-        toProjectFilePath(templateFilePath),
-      );
+      const projectFilePath = toProjectFilePath(templateFilePath);
+      const filePath = path.join(targetPath, projectFilePath);
+
+      if (keepExisting && fs.existsSync(filePath)) {
+        keptFilePaths.push(projectFilePath);
+
+        return;
+      }
 
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
       fs.copyFileSync(path.join(templatePath, templateFilePath), filePath);
     });
+
+  return keptFilePaths;
 }
 
 export { copyTemplate };

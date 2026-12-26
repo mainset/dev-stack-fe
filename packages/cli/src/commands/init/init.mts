@@ -5,13 +5,18 @@ import path from 'node:path';
 import { runtimePathById } from '../../runtime/index.mjs';
 import { initProcessCatchErrorLogger } from '../../utils/index.mjs';
 import { copyTemplate } from './copy-template.mjs';
-import { installConfigPackages } from './install-config-packages.mjs';
+import {
+  type InstallOptions,
+  installConfigPackages,
+} from './install-config-packages.mjs';
+import { PACKAGE_MANAGERS } from './package-manager.mjs';
 
 const INIT_MODES = ['application', 'config'] as const;
 
-interface InitOptions {
+interface InitOptions extends InstallOptions {
   mode: (typeof INIT_MODES)[number];
   path: string;
+  keepExisting: boolean;
 }
 
 function initApplication(appName: string | undefined, options: InitOptions) {
@@ -40,11 +45,15 @@ async function initConfiguration(
     folderName ?? '',
   );
 
-  copyTemplate('configuration', targetPath);
+  const keptFilePaths = copyTemplate('configuration', targetPath, options);
+
+  if (keptFilePaths.length > 0) {
+    console.log(`\nKept as they are: ${keptFilePaths.join(', ')}`);
+  }
 
   console.log('\n✅ Configuration initialized successfully.\n');
 
-  await installConfigPackages(targetPath);
+  await installConfigPackages(targetPath, options);
 }
 
 const INIT__BY_MODE = {
@@ -62,6 +71,23 @@ function registerInitCommand(program: Command) {
         .default('application'),
     )
     .option('-p, --path <relativePath>', 'Where to create it', './')
+    .option(
+      '-y, --yes',
+      'Config mode: install what the files need, without asking',
+      false,
+    )
+    .option('--no-install', 'Config mode: only write the files')
+    .addOption(
+      new Option(
+        '--package-manager <name>',
+        'Config mode: what to install with (default: the one of the project)',
+      ).choices(PACKAGE_MANAGERS),
+    )
+    .option(
+      '--keep-existing',
+      'Config mode: leave the files the project already has',
+      false,
+    )
     .action(async (appName: string | undefined, options: InitOptions) => {
       console.log(`\n🏗️  [mainset cli] init: ${options.mode}`);
 
