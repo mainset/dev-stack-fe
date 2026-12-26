@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,10 +104,10 @@ function registerInitCommand(program: Command) {
   program
     .command('init [appName]')
     .description('Run init project or configuration process')
-    .option(
-      '-m, --mode <type>',
-      'Initialization mode: app, package or config',
-      'application',
+    .addOption(
+      new Option('-m, --mode <type>', 'What to create')
+        .choices(['application', 'config'])
+        .default('application'),
     )
     .option('-p, --path <relativePath>', 'Initialization path', './')
     .action(async (appName, options) => {

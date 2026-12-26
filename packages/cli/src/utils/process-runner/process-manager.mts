@@ -21,7 +21,8 @@ class ProcessManager {
     process.on('SIGTERM', () => this.cleanup('SIGTERM'));
     process.on('uncaughtException', (error) => {
       console.error('Uncaught Exception:', error);
-      this.cleanup('uncaughtException');
+      // NOTE: with a code, or a crash passes for a success (in CI, in Docker)
+      this.cleanup('uncaughtException', 1);
     });
     // NOTE: covers every other way out — {runStreamingCommand} exiting because
     // ONE child exited (e.g. the SSR server failed to bind its port), an
@@ -40,10 +41,10 @@ class ProcessManager {
     this.processes.clear();
   }
 
-  private cleanup(signal: string): void {
+  private cleanup(signal: string, exitCode?: number): void {
     console.log(`\nCleaning up processes (signal: ${signal})...`);
     this.killTrackedProcesses();
-    process.exit();
+    process.exit(exitCode);
   }
 
   trackProcess(proc: ChildProcess): void {

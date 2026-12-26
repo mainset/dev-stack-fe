@@ -1,77 +1,86 @@
 import path from 'path';
 
 import {
-  resolveHostPackageBinForCLICommandPath,
+  findPackagePath,
+  resolvePackageBinPath,
   runtimePathById,
 } from '../../runtime/index.mjs';
-import {
-  execImmediateCommand,
-  runStreamingCommand,
-} from '../../utils/index.mjs';
+import { runRequiredNodeScript, startNodeScript } from '../../utils/index.mjs';
 
+/**
+ * The {tsc} to compile with: the one @mainset/dev-stack-fe comes with, whose
+ * version its tsconfig presets are for; or the project's own TypeScript.
+ */
 function getTscCLICommandPath() {
-  const tscCLICommandPath = resolveHostPackageBinForCLICommandPath(
-    '@mainset/dev-stack-fe',
-    'tsc',
-  );
+  const devStackPackagePath = findPackagePath('@mainset/dev-stack-fe');
+  const typeScriptPackagePath =
+    (devStackPackagePath &&
+      findPackagePath('@typescript/native', devStackPackagePath)) ??
+    findPackagePath('typescript');
 
-  return tscCLICommandPath;
+  if (!typeScriptPackagePath) {
+    throw new Error(
+      `TypeScript is not installed — add "@mainset/dev-stack-fe" to the project's devDependencies.`,
+    );
+  }
+
+  return resolvePackageBinPath(typeScriptPackagePath, 'tsc');
+}
+
+interface TypeScriptCompileParams {
+  tscCLICommandPath: string;
+  configPath: string;
 }
 
 // Source code
 function execImmediateTypeScriptCompileSourceCode({
+  tscCLICommandPath,
   configPath,
-}: {
-  configPath: string;
-}) {
-  const tscCLICommandPath = getTscCLICommandPath();
-
+}: TypeScriptCompileParams) {
   console.log('\n📦 Compiling Source Code with TypeScript ...');
-  execImmediateCommand(`${tscCLICommandPath} --project ${configPath}`);
+  runRequiredNodeScript(tscCLICommandPath, ['--project', configPath], {
+    toolName: 'TypeScript',
+  });
 }
 
 function runStreamingTypeScriptCompileSourceCode({
+  tscCLICommandPath,
   configPath,
-}: {
-  configPath: string;
-}) {
-  const tscCLICommandPath = getTscCLICommandPath();
-
+}: TypeScriptCompileParams) {
   console.log('\n📦 Compiling Source Code with TypeScript in watch mode ...');
-  runStreamingCommand(tscCLICommandPath, ['--project', configPath, '--watch']);
+  startNodeScript(tscCLICommandPath, ['--project', configPath, '--watch']);
 }
 
 // Type only — for a package whose JS another tool builds (`ms-cli node-sourcer`)
-function getTypeScriptTypeOnlyConfigPath() {
-  const customTypeScriptTypeOnlyConfigPath = path.join(
-    runtimePathById.root,
-    './tsconfig.build-type.json',
-  );
+const getTypeScriptTypeOnlyConfigPath = () =>
+  path.join(runtimePathById.root, './tsconfig.build-type.json');
 
-  return {
-    configPath: customTypeScriptTypeOnlyConfigPath,
-  };
-}
-
-function execImmediateTypeScriptCompileTypeOnly() {
-  const { configPath } = getTypeScriptTypeOnlyConfigPath();
-  const tscCLICommandPath = getTscCLICommandPath();
-
+function execImmediateTypeScriptCompileTypeOnly({
+  tscCLICommandPath,
+}: Pick<TypeScriptCompileParams, 'tscCLICommandPath'>) {
   console.log('\n📝 Compiling .d.ts Types in build mode ...');
-  execImmediateCommand(`${tscCLICommandPath} --project ${configPath}`);
+  runRequiredNodeScript(
+    tscCLICommandPath,
+    ['--project', getTypeScriptTypeOnlyConfigPath()],
+    { toolName: 'TypeScript' },
+  );
 }
 
-function runStreamingTypeScriptCompileTypeOnly() {
-  const { configPath } = getTypeScriptTypeOnlyConfigPath();
-  const tscCLICommandPath = getTscCLICommandPath();
-
+function runStreamingTypeScriptCompileTypeOnly({
+  tscCLICommandPath,
+}: Pick<TypeScriptCompileParams, 'tscCLICommandPath'>) {
   console.log('\n📝 Compiling .d.ts Types in watch mode ...');
-  runStreamingCommand(tscCLICommandPath, ['--project', configPath, '--watch']);
+  startNodeScript(tscCLICommandPath, [
+    '--project',
+    getTypeScriptTypeOnlyConfigPath(),
+    '--watch',
+  ]);
 }
 
 export {
   execImmediateTypeScriptCompileSourceCode,
   execImmediateTypeScriptCompileTypeOnly,
+  getTscCLICommandPath,
   runStreamingTypeScriptCompileSourceCode,
   runStreamingTypeScriptCompileTypeOnly,
 };

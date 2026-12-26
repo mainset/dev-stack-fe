@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 
 import { runtimePathById } from '../runtime/index.mjs';
 import {
@@ -21,9 +21,10 @@ function registerLintCommand(program: Command) {
     .description(
       'Lint the project: JS / TS with ESLint and SCSS with Stylelint, each with its own config',
     )
-    .option(
-      '-e, --exec <type>',
-      `Lint only: ${ALL_LINT_TARGETS.join(' or ')} (default: both)`,
+    .addOption(
+      new Option('-e, --exec <type>', 'Lint only this (default: both)').choices(
+        ALL_LINT_TARGETS,
+      ),
     )
     .option('--fix', 'Fix the problems the linters can fix', false)
     .option(
@@ -32,16 +33,6 @@ function registerLintCommand(program: Command) {
     )
     .action((options) => {
       const exec = options.exec as LintTarget | undefined;
-
-      if (exec && !ALL_LINT_TARGETS.includes(exec)) {
-        console.error(
-          consoleColorize(
-            'BRIGHT_YELLOW',
-            `[mainset cli][lint] Unknown exec type: "${exec}". Valid types: ${ALL_LINT_TARGETS.join(', ')}`,
-          ),
-        );
-        process.exit(1);
-      }
 
       console.log(`\n🏗️  [mainset cli] lint${exec ? `: ${exec}` : ''}`);
 

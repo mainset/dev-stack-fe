@@ -1,125 +1,89 @@
-import { Command } from 'commander';
-import fs from 'fs';
-import path from 'path';
+import { Command, Option } from 'commander';
 
-import { runtimePathById } from '../runtime/index.mjs';
+import { initProcessCatchErrorLogger } from '../utils/index.mjs';
+import type { NodeSourcerTarget } from './process-runner-chunks/index.mjs';
 import {
-  consoleColorize,
-  initProcessCatchErrorLogger,
-} from '../utils/index.mjs';
-import {
+  NODE_SOURCER_TARGETS,
   execImmediatePurgeDist,
-  execImmediateRslibCLICommand,
+  execImmediateRslibBuild,
   execImmediateTypeScriptCompileTypeOnly,
-  runStreamingRslibCLICommand,
+  getRslibCLICommandPath,
+  getRslibPresetConfigPath,
+  getTscCLICommandPath,
+  runStreamingRslibBuild,
   runStreamingTypeScriptCompileTypeOnly,
 } from './process-runner-chunks/index.mjs';
+import { resolveConfigPath } from './resolve-config-path.mjs';
+
+const NODE_SOURCER_EXEC_TYPES = ['build', 'watch'] as const;
+
+interface NodeSourcerOptions {
+  exec: (typeof NODE_SOURCER_EXEC_TYPES)[number];
+  config?: string;
+  target: NodeSourcerTarget;
+  bundless: boolean;
+}
 
 function registerNodeSourcerCommand(program: Command) {
   program
     .command('node-sourcer')
-    .description('Run node-sourcer build or watch using Rslib')
-    .requiredOption('-e, --exec <type>', 'Execution mode: build or watch')
-    // .option('-b, --builder <builder>', 'Builder tool (default: rslib)', 'rslib')
-    .option('-c, --config <path>', 'Path to config file', './rslib.config.mts')
-    .option('-t, --target <name>', 'Execution mode: node, web, react', 'node')
+    .description('Build or watch a package with Rslib, and write its types')
+    .addOption(
+      new Option('-e, --exec <type>', 'Execution mode')
+        .choices(NODE_SOURCER_EXEC_TYPES)
+        .makeOptionMandatory(),
+    )
+    .option(
+      '-c, --config <path>',
+      'Path to an Rslib config file (default: ./rslib.config.mts)',
+    )
+    .addOption(
+      new Option('-t, --target <name>', 'What the package is for')
+        .choices(NODE_SOURCER_TARGETS)
+        .default('node'),
+    )
     .option(
       '--bundless',
-      'Bundleless mode, means that each source file is compiled and built separately.',
+      'Compile every source file on its own, instead of one bundle',
+      false,
     )
-    .action((options) => {
-      // Step 0: determinate command params
-      const CONFIG_FILE_NAME__BY_TARGET = {
-        node: 'node-sourcer',
-        web: 'web-package',
-        react: 'react',
-      };
-      const configFileName =
-        CONFIG_FILE_NAME__BY_TARGET[
-          (options.target as keyof typeof CONFIG_FILE_NAME__BY_TARGET) ||
-            CONFIG_FILE_NAME__BY_TARGET.node
-        ];
+    .action(({ exec, config, target, bundless }: NodeSourcerOptions) => {
+      console.log(`\n🏗️  [mainset cli] node-sourcer: ${exec}`);
 
-      const customRslibConfigPath = path.resolve(
-        runtimePathById.root,
-        options.config,
-      );
-      const rslibConfigPath = fs.existsSync(customRslibConfigPath)
-        ? customRslibConfigPath
-        : path.resolve(
-            runtimePathById.root,
-            // NOTE: possibility to check if package is installed, otherwise throw error
-            'node_modules',
-            `@mainset/builder-rslib/dist/esm/rslib.${configFileName}.config.mjs`,
-          );
+      try {
+        // NOTE: all before the purge: with a tool or the config missing, the
+        // last build stays
+        const tscCLICommandPath = getTscCLICommandPath();
+        const rslibBuildParams = {
+          rslibCLICommandPath: getRslibCLICommandPath(),
+          configPath: resolveConfigPath({
+            customPath: config,
+            projectPaths: ['./rslib.config.mts'],
+            getPresetPath: () => getRslibPresetConfigPath(target),
+          }),
+          bundless,
+        };
 
-      if (options.exec === 'build') {
-        // ========== Build mode ==========
-        console.log('\n🏗️  [mainset cli] node-sourcer: build');
-
-        try {
-          // Step 1: purge dist folder
-          execImmediatePurgeDist();
-
-          // Step 2: build source code
-          console.log('\n📦 Compiling Source Code with Rslib ...');
-          execImmediateRslibCLICommand(
-            `build --config ${rslibConfigPath}${options.bundless ? ' --no-bundle' : ''}`,
-            {
-              env: {
-                MS_CLI__RSLIB_BUNDLESS_MODE: options.bundless,
-              },
-            },
-          );
-
-          // Step 3: build type only
-          execImmediateTypeScriptCompileTypeOnly();
-
-          console.log('\n✅ Build completed successfully\n');
-        } catch (error) {
-          initProcessCatchErrorLogger('node-sourcer', error, 'build');
-        }
-      } else if (options.exec === 'watch') {
-        // ========== Watch mode ==========
-        console.log('\n🏗️  [mainset cli] node-sourcer: watch');
-
-        try {
+        if (exec === 'watch') {
           // NOTE: no purge of {dist} here, unlike the build: the previous
           // build's files stay in place while the watch rewrites them, so
           // whatever imports this package meanwhile (another package's watch,
           // an app's dev server started in parallel) never finds them missing.
           // A source file deleted since then keeps its stale output until the
           // next build.
+          runStreamingRslibBuild(rslibBuildParams);
+          runStreamingTypeScriptCompileTypeOnly({ tscCLICommandPath });
 
-          // Step 1: watch source code
-          runStreamingRslibCLICommand(
-            [
-              'build',
-              '--config',
-              rslibConfigPath,
-              options.bundless ? '--no-bundle' : '',
-              '--watch',
-            ],
-            {
-              env: {
-                MS_CLI__RSLIB_BUNDLESS_MODE: options.bundless,
-              },
-            },
-          );
-
-          // Step 2: watch type only
-          runStreamingTypeScriptCompileTypeOnly();
-        } catch (error) {
-          initProcessCatchErrorLogger('node-sourcer', error, 'watch');
+          return;
         }
-      } else {
-        console.error(
-          consoleColorize(
-            'BRIGHT_YELLOW',
-            `[mainset cli][node-sourcer] Unknown exec mode: "${options.exec}"`,
-          ),
-        );
-        process.exit(1);
+
+        execImmediatePurgeDist();
+        execImmediateRslibBuild(rslibBuildParams);
+        execImmediateTypeScriptCompileTypeOnly({ tscCLICommandPath });
+
+        console.log('\n✅ Build completed successfully\n');
+      } catch (error) {
+        initProcessCatchErrorLogger('node-sourcer', error, exec);
       }
     });
 }

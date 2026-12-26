@@ -28,8 +28,9 @@ const consoleColorize = (
   color: keyof typeof TERMINAL_COLOR__BY_KEY,
   text: string,
 ) => {
-  const emoji = color ? `${EMOJI__BY_COLOR_KEY[color]}  ` : '';
-  return `${emoji}${TERMINAL_COLOR__BY_KEY[color]}${text}${TERMINAL_COLOR__BY_KEY.RESET}`;
+  const emoji = EMOJI__BY_COLOR_KEY[color];
+
+  return `${emoji ? `${emoji}  ` : ''}${TERMINAL_COLOR__BY_KEY[color]}${text}${TERMINAL_COLOR__BY_KEY.RESET}`;
 };
 
 export { consoleColorize };

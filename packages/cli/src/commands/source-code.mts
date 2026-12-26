@@ -1,76 +1,66 @@
-import { Command } from 'commander';
-import path from 'path';
+import { Command, Option } from 'commander';
 
-import { runtimePathById } from '../runtime/index.mjs';
-import {
-  consoleColorize,
-  initProcessCatchErrorLogger,
-} from '../utils/index.mjs';
+import { initProcessCatchErrorLogger } from '../utils/index.mjs';
 import {
   execImmediatePurgeDist,
   execImmediateTypeScriptCompileSourceCode,
+  getTscCLICommandPath,
   runStreamingTypeScriptCompileSourceCode,
 } from './process-runner-chunks/index.mjs';
+import { resolveCustomConfigPath } from './resolve-config-path.mjs';
+
+const SOURCE_CODE_EXEC_TYPES = ['compile', 'watch'] as const;
+
+interface SourceCodeOptions {
+  exec: (typeof SOURCE_CODE_EXEC_TYPES)[number];
+  config: string;
+}
 
 function registerSourceCodeCommand(program: Command) {
   program
     .command('source-code')
-    .description('Run source code compile or watch using TypeScript')
-    .requiredOption('-e, --exec <type>', 'Execution mode: compile or watch')
-    // .option('-b, --builder <builder>', 'Compiler tool (default: tsc)', 'tsc')
-    .option('-c, --config <path>', 'Path to config file', './tsconfig.json')
-    .action((options) => {
-      // Step 0: determinate command params
-      const typeScriptSourceCodeConfigPath = path.join(
-        runtimePathById.root,
-        options.config,
-      );
+    .description('Compile or watch a package with TypeScript')
+    .addOption(
+      new Option('-e, --exec <type>', 'Execution mode')
+        .choices(SOURCE_CODE_EXEC_TYPES)
+        .makeOptionMandatory(),
+    )
+    .option(
+      '-c, --config <path>',
+      'Path to a TypeScript config file',
+      './tsconfig.json',
+    )
+    .action(({ exec, config }: SourceCodeOptions) => {
+      console.log(`\n🏗️  [mainset cli] source-code: ${exec}`);
 
-      if (options.exec === 'compile') {
-        // ========== Compile mode ==========
-        console.log('\n🏗️  [mainset cli] source-code: compile');
+      try {
+        // NOTE: both before the purge: with TypeScript or the config missing,
+        // the last build stays
+        const compileParams = {
+          tscCLICommandPath: getTscCLICommandPath(),
+          configPath: resolveCustomConfigPath(config),
+        };
 
-        try {
-          // Step 1: purge dist folder
-          execImmediatePurgeDist();
-
-          // Step 2: compile source code — in one run, JS into {dist/esm} and
-          // declarations into {dist/types}, each with its maps
-          execImmediateTypeScriptCompileSourceCode({
-            configPath: typeScriptSourceCodeConfigPath,
-          });
-
-          console.log('\n✅ Build completed successfully\n');
-        } catch (error) {
-          initProcessCatchErrorLogger('source-code', error, 'compile');
-        }
-      } else if (options.exec === 'watch') {
-        // ========== Watch mode ==========
-        console.log('\n🏗️  [mainset cli] source-code: watch');
-
-        try {
+        if (exec === 'watch') {
           // NOTE: no purge of {dist} here, unlike the build: the previous
           // build's files stay in place while the watch rewrites them, so
           // whatever imports this package meanwhile (another package's watch,
           // an app's dev server started in parallel) never finds them missing.
           // A source file deleted since then keeps its stale output until the
           // next build.
+          runStreamingTypeScriptCompileSourceCode(compileParams);
 
-          // Step 1: watch source code — JS, declarations and their maps
-          runStreamingTypeScriptCompileSourceCode({
-            configPath: typeScriptSourceCodeConfigPath,
-          });
-        } catch (error) {
-          initProcessCatchErrorLogger('source-code', error, 'watch');
+          return;
         }
-      } else {
-        console.error(
-          consoleColorize(
-            'BRIGHT_YELLOW',
-            `[mainset cli][source-code] Unknown exec mode: "${options.exec}"`,
-          ),
-        );
-        process.exit(1);
+
+        execImmediatePurgeDist();
+        // NOTE: in one run, JS into {dist/esm} and declarations into
+        // {dist/types}, each with its maps
+        execImmediateTypeScriptCompileSourceCode(compileParams);
+
+        console.log('\n✅ Build completed successfully\n');
+      } catch (error) {
+        initProcessCatchErrorLogger('source-code', error, exec);
       }
     });
 }

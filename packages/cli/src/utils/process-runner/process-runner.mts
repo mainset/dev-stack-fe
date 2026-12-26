@@ -1,5 +1,4 @@
-import type { ExecSyncOptions, SpawnOptions } from 'child_process';
-import { execSync, spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 
 import { consoleColorize } from '../index.mjs';
 import { processManager } from './process-manager.mjs';
@@ -37,72 +36,91 @@ function initProcessCatchErrorLogger(
   }
 }
 
-/**
- * Executes a short-lived command synchronously.
- * The entire command string, including its arguments, must be passed.
- *
- * Example: execImmediateCommand('rspack --config ./config/rspack.config.ts');
- */
-function execImmediateCommand(
-  fullCommandString: string,
-  options: ExecSyncOptions = {},
-) {
-  try {
-    const { env, ...restExecSyncOptions } = options;
+interface NodeScriptOptions {
+  /** On top of this process's own environment. */
+  env?: Record<string, string | undefined>;
+  /** Options of Node itself, e.g. `--watch`. */
+  nodeArgs?: string[];
+}
 
-    execSync(fullCommandString, {
+// NOTE: Node runs the script itself: no shell and no {node_modules/.bin}
+// launcher in between. The arguments (a path with a space, a glob) arrive as
+// they are, a signal reaches the tool and not a shell around it, and Windows
+// needs nothing special.
+const getSpawnParams = (
+  scriptPath: string,
+  args: string[],
+  { env, nodeArgs = [] }: NodeScriptOptions,
+) =>
+  [
+    process.execPath,
+    [...nodeArgs, scriptPath, ...args],
+    {
       stdio: 'inherit',
-      env: {
-        ...process.env,
-        ...env,
-      },
-      ...restExecSyncOptions,
-    });
-  } catch (error) {
-    initProcessCatchErrorLogger('execImmediateCommand', error);
+      env: { ...process.env, ...env } as NodeJS.ProcessEnv,
+    },
+  ] as const;
+
+/**
+ * Runs a JS file (a tool's command) to its end and returns whether it passed.
+ * It never exits this process: the caller decides what a failure means.
+ *
+ * Example: runNodeScript('/…/eslint/bin/eslint.js', ['.', '--fix']);
+ */
+function runNodeScript(
+  scriptPath: string,
+  args: string[],
+  options: NodeScriptOptions = {},
+): boolean {
+  const { status, error } = spawnSync(
+    ...getSpawnParams(scriptPath, args, options),
+  );
+
+  if (error) {
+    throw error;
+  }
+
+  return status === 0;
+}
+
+/** {runNodeScript} for a step the next ones need: throws unless it passed. */
+function runRequiredNodeScript(
+  scriptPath: string,
+  args: string[],
+  { toolName, ...options }: NodeScriptOptions & { toolName: string },
+) {
+  if (!runNodeScript(scriptPath, args, options)) {
+    throw new Error(`${toolName} reported errors, see above.`);
   }
 }
 
 /**
- * Runs a long-lived streaming command asynchronously.
- * The command and its arguments must be passed separately.
+ * Starts a JS file that runs until it is stopped (a server, a watch). This
+ * process exits when it does, with its exit code.
  *
- * Example: runStreamingCommand('rspack', ['serve', '--config', './config/rspack.config.ts']);
+ * Example: startNodeScript('/…/webpack/bin/webpack.js', ['serve']);
  */
-function runStreamingCommand(
-  command: string,
+function startNodeScript(
+  scriptPath: string,
   args: string[],
-  options: SpawnOptions = {},
+  options: NodeScriptOptions = {},
 ) {
-  try {
-    const { env, ...restSpawnOptions } = options;
+  const child = spawn(...getSpawnParams(scriptPath, args, options));
 
-    const child = spawn(command, args, {
-      stdio: 'inherit',
-      shell: true,
-      env: {
-        ...process.env,
-        ...env,
-      },
-      ...restSpawnOptions,
-    });
+  // Track the process using ProcessManager as it could live in the background after crashing
+  // Examples: server stacks when files removed while server is running
+  // 1. rm -rf ./dist
+  // 2. rm -rf ./node_modules
+  processManager.trackProcess(child);
 
-    // Track the process using ProcessManager as it could live in the background after crashing
-    // Examples: server stacks when files removed while server is running
-    // 1. rm -rf ./dist
-    // 2. rm -rf ./node_modules
-    processManager.trackProcess(child);
+  child.on('exit', (code) => process.exit(code ?? 1));
 
-    child.on('exit', (code) => process.exit(code ?? 1));
-
-    return child;
-  } catch (error) {
-    initProcessCatchErrorLogger('runStreamingCommand', error);
-  }
+  return child;
 }
 
 export {
-  execImmediateCommand,
   initProcessCatchErrorLogger,
-  runStreamingCommand,
+  runNodeScript,
+  runRequiredNodeScript,
+  startNodeScript,
 };

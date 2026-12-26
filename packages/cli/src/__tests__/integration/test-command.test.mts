@@ -1,15 +1,16 @@
 // `ms-cli test` as a project runs it, on small projects made for each test.
 // They run the built CLI: `pnpm build` comes first.
 import { afterAll, describe, expect, it } from '@mainset/cli/test';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { text } from 'node:stream/consumers';
-import { fileURLToPath } from 'node:url';
 
-const CLI_PACKAGE_PATH = fileURLToPath(new URL('../../../', import.meta.url));
-const CLI_ENTRY_PATH = path.join(CLI_PACKAGE_PATH, 'dist/esm/mainset-cli.mjs');
+import {
+  CLI_PACKAGE_PATH,
+  createProject,
+  linkPackages,
+  removeProjects,
+  runCLI,
+} from './helpers/cli-project.mjs';
 
 // NOTE: each run starts a CLI, which starts Vitest
 const RUN__TIMEOUT_MS = 60_000;
@@ -17,70 +18,24 @@ const RUN__TIMEOUT_MS = 60_000;
 const PASSING = `import { expect, it } from '@mainset/cli/test';\nit('passes', () => expect(1).toBe(1));`;
 const FAILING = PASSING.replace('toBe(1)', 'toBe(2)');
 
-const projects: string[] = [];
-
 /** Runs `ms-cli test` in a new project holding {files}. */
 async function runTestCommand(
   files: Record<string, string>,
   args: string[] = [],
 ) {
-  // NOTE: the real path: on macOS the temporary folder is behind a link
-  const projectPath = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), 'ms-cli-test-')),
-  );
-  projects.push(projectPath);
-
-  for (const [filePath, content] of Object.entries({
-    'package.json': '{ "type": "module" }',
+  const projectPath = createProject({
     // The repository's root: no config is looked for above it
     'pnpm-workspace.yaml': 'packages: []',
     ...files,
-  })) {
-    const absolutePath = path.join(projectPath, filePath);
-
-    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
-    fs.writeFileSync(absolutePath, content);
-  }
+  });
 
   // As `pnpm install @mainset/cli` does
-  fs.mkdirSync(path.join(projectPath, 'node_modules/@mainset'), {
-    recursive: true,
-  });
-  fs.symlinkSync(
-    CLI_PACKAGE_PATH,
-    path.join(projectPath, 'node_modules/@mainset/cli'),
-    'junction',
-  );
+  linkPackages(projectPath, { '@mainset/cli': CLI_PACKAGE_PATH });
 
-  // NOTE: not this run's own kind, nor its {NODE_ENV}
-  const env: Record<string, string | undefined> = {
-    ...process.env,
-    NO_COLOR: '1',
-  };
-  delete env.MS_CLI__TEST_KIND;
-  delete env.NODE_ENV;
-
-  const child = spawn(process.execPath, [CLI_ENTRY_PATH, 'test', ...args], {
-    cwd: projectPath,
-    env: env as NodeJS.ProcessEnv,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const [status, stdout, stderr] = await Promise.all([
-    new Promise<number | null>((resolve) => {
-      child.on('close', resolve);
-    }),
-    text(child.stdout),
-    text(child.stderr),
-  ]);
-
-  return { projectPath, status, output: `${stdout}${stderr}` };
+  return { projectPath, ...(await runCLI(projectPath, ['test', ...args])) };
 }
 
-afterAll(() => {
-  for (const projectPath of projects) {
-    fs.rmSync(projectPath, { recursive: true, force: true });
-  }
-});
+afterAll(removeProjects);
 
 // NOTE: each test waits for processes of its own, so they wait together
 describe.concurrent('ms-cli test', { timeout: RUN__TIMEOUT_MS }, () => {
@@ -119,7 +74,7 @@ describe.concurrent('ms-cli test', { timeout: RUN__TIMEOUT_MS }, () => {
     const { status, output } = await runTestCommand({}, ['--exec', 'nope']);
 
     expect(status).toBe(1);
-    expect(output).toContain('Valid types: unit, integration, e2e');
+    expect(output).toContain('Allowed choices are unit, integration, e2e');
   });
 
   it('gives file filters and options to the runner', async () => {

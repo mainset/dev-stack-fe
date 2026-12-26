@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 
 import type { TestKind } from '../testing/test-kind.mjs';
 import { ALL_TEST_KINDS } from '../testing/test-kind.mjs';
@@ -28,9 +28,11 @@ function registerTestCommand(program: Command) {
       '[runnerArgs...]',
       'Parts of file paths to run only those files, and any option of Vitest / Playwright',
     )
-    .option(
-      '-e, --exec <type>',
-      `Test only: ${ALL_TEST_KINDS.join(', ')} (default: unit and integration)`,
+    .addOption(
+      new Option(
+        '-e, --exec <type>',
+        'Test only this (default: unit and integration)',
+      ).choices(ALL_TEST_KINDS),
     )
     .option('-c, --config <path>', 'Path to config file')
     .option('-w, --watch', 'Run again on every change (not e2e)', false)
@@ -52,12 +54,6 @@ function registerTestCommand(program: Command) {
     .allowUnknownOption()
     .action((runnerArgs: string[], options) => {
       const exec = options.exec as TestKind | undefined;
-
-      if (exec && !ALL_TEST_KINDS.includes(exec)) {
-        exitWithUsageError(
-          `Unknown exec type: "${exec}". Valid types: ${ALL_TEST_KINDS.join(', ')}`,
-        );
-      }
 
       if (
         exec === 'e2e' &&

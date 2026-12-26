@@ -11,8 +11,8 @@ const SCSS_FILE_REGEXP = /\.scss$/u;
 const LINT_EVERYTHING_REGEXP =
   /^(\.?(eslint|stylelint|prettier)(\.|rc|ignore).*|\.editorconfig|package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$/u;
 
-// NOTE: Windows takes a command of up to 8191 characters. With this many files
-// a full run costs little more anyway.
+// NOTE: every system limits the length of a command (Windows: 32767
+// characters). With this many files a full run costs little more anyway.
 const MAX_FILES_LENGTH = 6000;
 
 type FilesToLint = { js: string[]; scss: string[] };
