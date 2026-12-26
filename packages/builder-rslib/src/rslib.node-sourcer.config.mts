@@ -22,6 +22,12 @@ function findBundleEntryPath() {
   );
 }
 
+// NOTE: without it, the folders in {dist/esm} start at the deepest folder that holds
+// every source file, while those of {dist/types} always start at {src}
+const BUNDLESS_OUT_BASE = process.env.MS_CLI__RSLIB_BUNDLESS_MODE
+  ? { outBase: runtimePathById.src }
+  : {};
+
 // NOTE: there is no sense in minimizing {*.min.js} / {*.min.css} output files in node package
 // during development debugging complete JS code / full CSS class gives a better dev experience
 // the bundler of the final web app should be responsible for the minification of the final output files
@@ -30,7 +36,7 @@ const nodeSourcerCommonPresetRslib: RslibPresetConfig = {
   lib: [
     {
       format: 'esm',
-      // OutBase: runtimePathById.dist,
+      ...BUNDLESS_OUT_BASE,
       output: {
         filename: {
           js: '[name].mjs',
@@ -42,7 +48,7 @@ const nodeSourcerCommonPresetRslib: RslibPresetConfig = {
     },
     {
       format: 'cjs',
-      // OutBase: runtimePathById.dist,
+      ...BUNDLESS_OUT_BASE,
       output: {
         filename: {
           js: '[name].cjs',

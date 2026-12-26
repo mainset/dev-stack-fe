@@ -135,4 +135,73 @@ describe.concurrent('a package', { timeout: RUN__TIMEOUT_MS }, () => {
       'esm/logo.mjs',
     ]);
   });
+
+  it('keeps the folders of src, the same for scripts and types', async () => {
+    const { files } = await buildPackage(
+      {
+        'package.json': PACKAGE_FILES['package.json'],
+        'tsconfig.build-type.json': PACKAGE_FILES['tsconfig.build-type.json'],
+        'src/button/button.ts': 'export const button = 1;',
+      },
+      ['--bundless'],
+    );
+
+    expect(files).toEqual(
+      expect.arrayContaining([
+        'esm/button/button.mjs',
+        'cjs/button/button.cjs',
+        'types/button/button.d.ts',
+      ]),
+    );
+  });
+
+  it('gives each entry its styles', async () => {
+    const { files } = await buildPackage(
+      {
+        ...PACKAGE_FILES,
+        'src/index.ts': `import './index.scss';`,
+        'src/index.scss': '.index { color: red }',
+        'src/card.ts': `import './card.scss';`,
+        'src/card.scss': '.card { color: blue }',
+        'rslib.config.mts': `
+          import { generateWebPackageRslibConfig } from '@mainset/builder-rslib';
+
+          export default generateWebPackageRslibConfig(
+            { source: { entry: { card: './src/card.ts' } } },
+            { formats: ['esm'] },
+          );`,
+      },
+      ['--target', 'web'],
+    );
+
+    expect(files).toEqual(
+      expect.arrayContaining(['esm/css/main.css', 'esm/css/card.css']),
+    );
+  });
+
+  it('names the classes of CSS Modules after the package too', async () => {
+    const [first, second] = await Promise.all(
+      ['first-lib', 'second-lib'].map(async (name) => {
+        const { read } = await buildPackage(
+          {
+            ...PACKAGE_FILES,
+            'package.json': JSON.stringify({ name, type: 'module' }),
+            // NOTE: in pieces: `ms-cli test` rewrites this import wherever it is
+            // in the file, for Vitest
+            'src/index.ts': [
+              'import * as styles',
+              `from './button.module.scss'; export const { button } = styles;`,
+            ].join(' '),
+            'src/button.module.scss': '.button { color: red }',
+          },
+          ['--target', 'web'],
+        );
+
+        return read('esm/css/main.css');
+      }),
+    );
+
+    expect(first).toContain('.button-');
+    expect(first).not.toBe(second);
+  });
 });
