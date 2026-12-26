@@ -2,6 +2,23 @@
 
 For people and AI agents who change the packages. To use them in a project, start with the [README](README.md).
 
+"Who we are", "Working with us", "Tests first", "Contributing" and the two commands in `.claude/skills` are nearly the same in all of our repositories. When you change one, change the others.
+
+## Who we are
+
+Mainset is an engineering team built around JavaScript and TypeScript. We make API-first products for developers, and the tools and the UI library we build them with. We want software that is secure, elegant, fast and built to last, not only software that works.
+
+## Working with us
+
+Be a senior engineer and a critical partner, not an assistant who agrees. We want better decisions, not to hear that ours are right.
+
+- **Question the request.** Our ideas, assumptions and requirements can be wrong. When you see a flaw, a risk or a better way, say so before you build, and say why.
+- **Show the trade-offs:** what each option gives, what it costs now and to maintain, and which one you would take.
+- **Separate facts from guesses.** Say what you checked, what you assume, and what is only your preference. Don't invent a limitation.
+- **Take the simplest solution that fully meets the need,** and still fits when the product grows. Good engineering isn't overengineering.
+- **Stay in scope.** See how the code does it today. For more than a small fix, share a short plan before you edit. Name other improvements, don't make them.
+- Once the owner has heard the objection and decided, build it their way, in full.
+
 ## Structure
 
 | Folder                     | What it is                                                                            |
@@ -25,9 +42,12 @@ pnpm run lint                             # ESLint, Stylelint
 pnpm test                                 # unit and integration tests
 pnpm test packages/cli                    # those of one folder
 pnpm --filter @mainset/cli test:e2e       # end-to-end, alone: it edits apps/example-react
+
+# Coverage of what your branch changed: fails under 95%
+pnpm test --changed origin/main --coverage --coverage.thresholds.lines=95
 ```
 
-- Node 26.15.1 or later (`engines`).
+- Node 26.15.1 or later (`engines`). Check `node -v` first: a shell may start with an older one (`nvm use 26`).
 - Integration tests run the built `dist`: build the package first.
 - In the root there is no `ms-cli` command. `npx ms-cli` would download another package of that name.
 
@@ -37,7 +57,30 @@ pnpm --filter @mainset/cli test:e2e       # end-to-end, alone: it edits apps/exa
 - Constants of a config are named `TOPIC__WHAT_IT_IS`.
 - A comment says why, not what: `// NOTE:`, `// !IMPORTANT:`, with names of code in `{braces}`. When you change the reason, change the comment.
 - Tests are in `__tests__`, integration tests in `__tests__/integration`, end-to-end tests in `e2e`. They import from `@mainset/cli/test`.
-- Commit messages: [Conventional Commits](packages/dev-stack-fe/docs/commits.md), with the package as the scope.
+- One case, one place, and the code that is there before new code.
+- A new option, export or convention is a decision of the owner: every project gets it. Show it with its alternatives before you write it.
+- A dependency comes only from a vendor with an organization behind it, or from the maker of the tool we wrap. Ask before adding one: everyone who installs the package gets it.
+
+## Security
+
+These packages run on developers' machines and in CI, next to their keys.
+
+- **This repository is public,** and so are its branches and pull requests, from the first push. No key, no customer, no address of a server, nothing from our private repositories. A weakness that isn't fixed yet goes to the owner, not into an issue or a commit.
+- **A package runs nothing when it is installed.** A command downloads only what its user asked for, and reports nothing to us.
+- **A value from a config, a file's name or a branch** goes to a program as an argument, never into a shell's command line.
+- **The servers** are for development, and `serve-static` for production too: a path from a request never leaves the folder it serves.
+- **A value from the environment** gets into a bundle only when the config names it, and is never printed.
+
+## Tests first
+
+1. **The behavior (BDD).** Before the code, write what a person does and sees, as scenarios: _Given_ …, _when_ …, _then_ …. The main path, every refusal, every limit, and what an attacker would try. For a feature the owner agrees to them before it is built.
+2. **The test (TDD).** One scenario at a time: write its test, see it fail for the right reason, write the least code that passes, then clean up. A bug gets its test first too.
+3. **The test's name says the behavior,** in the scenario's words: `it('names the port when another program uses it')`.
+4. **The cheapest kind that proves it:** a unit test for a rule, an integration test for a command and what it writes, an e2e test for a new app from `init` to its page.
+5. **Check results, not calls.** Fake only what isn't ours. A security test has to fail when its check is removed.
+6. **Coverage: at least 95% of the lines** of the files you add or change (the command is below). A whole repository is never lower after your change. The count here is 35% (2026-12-27) and too low: many tests start the built CLI as a program of its own, and the count doesn't see what runs there. So a command is proven by its integration test: name that test in the pull request in place of the number. Everything a unit test can call reaches 95%. When a small fix lands in a big untested file, test what you changed, and say in the pull request what is still missing.
+
+Where tests are, and what they import: [Conventions](#conventions).
 
 ## Docs
 
@@ -57,6 +100,27 @@ Projects depend on these without importing them:
 - Every name in `exports` and every exported name.
 
 The packages are released apart from each other. `@mainset/cli` and `@mainset/bundler-webpack` also talk through environment variables and files: each has to work with an older version of the other.
+
+## Contributing
+
+1. **Branch from a fresh `origin/main`:** `feat/…`, `fix/…`, `docs/…`. A change across repositories has the same branch name in each.
+2. **Others work here at the same time.** If the checkout has someone's branch or changes, use a git worktree of your own, and run `pnpm install` in it: without it the git hooks that check a commit don't run. Leave branches, servers and files you didn't make alone.
+3. **One stage, one pull request** in each repository it touches, small enough to review.
+4. **Commits** are [Conventional Commits](packages/dev-stack-fe/docs/commits.md) with the package as the scope, and say what changes for the user: `fix(bundler-webpack): a remote that failed is tried again`. Lines have 100 characters at most.
+5. **The author of a commit is who wrote it.** An AI agent never commits as the computer's git user. Claude is `Claude <noreply@anthropic.com>`; another AI uses its own name and its vendor's address. Check `git var GIT_AUTHOR_IDENT` before the first commit.
+6. **The GitHub App `mainset--dev` opens and merges pull requests,** never a person's account and never as the author. `gh auth status` has to show a `[bot]`.
+7. **Before a pull request:** lint, build, tests and coverage, and the end-to-end tests if you changed the servers, the bundler or `init`. GitHub runs its checks only when started by hand, so nobody else will notice.
+8. **Merging:**
+   - a feature becomes one commit;
+   - small bug fixes, up to five in one pull request, stay one commit each;
+   - both with "Rebase and merge". GitHub's "Squash and merge" would make the app the author, so squash a feature on its branch first ([the commands](.claude/skills/finish-stage/SKILL.md)).
+9. **After the merge:** update local `main`, and remove your branches and worktrees.
+
+**Only when the owner asks for it:** publishing a package, running a release.
+
+When something needs the owner, give the exact steps: where to click or on which machine to run it, what to paste, and what they should see after it.
+
+A plan is agreed on in the chat, and then becomes the description of its pull request.
 
 ## Release
 
