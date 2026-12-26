@@ -15,6 +15,9 @@ const FILE_NAME__BY_TEMPLATE_FILE_NAME: Record<string, string> = {
   _gitignore: '.gitignore',
 };
 
+// NOTE: written for the project by its people: a template can't stand in for them
+const FILE_NAMES__NEVER_OVERWRITTEN = ['AGENTS.md', 'CLAUDE.md'];
+
 const toProjectFilePath = (templateFilePath: string) => {
   const fileName = path.basename(templateFilePath);
 
@@ -26,7 +29,8 @@ const toProjectFilePath = (templateFilePath: string) => {
 
 /**
  * Writes the files of a template into {targetPath}, over the ones there or,
- * with {keepExisting}, only the missing ones. Returns the files it kept.
+ * with {keepExisting}, only the missing ones. The instructions for AI agents
+ * are never written over. Returns the files it kept.
  */
 function copyTemplate(
   templateName: 'application' | 'configuration',
@@ -46,7 +50,11 @@ function copyTemplate(
       const projectFilePath = toProjectFilePath(templateFilePath);
       const filePath = path.join(targetPath, projectFilePath);
 
-      if (keepExisting && fs.existsSync(filePath)) {
+      const isKept =
+        keepExisting ||
+        FILE_NAMES__NEVER_OVERWRITTEN.includes(path.basename(filePath));
+
+      if (isKept && fs.existsSync(filePath)) {
         keptFilePaths.push(projectFilePath);
 
         return;
