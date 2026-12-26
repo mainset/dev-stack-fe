@@ -96,7 +96,7 @@ npm install -D @types/react @types/react-dom
     // The bundler builds the app, TypeScript only checks it
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src", "config"]
 }
 ```
 

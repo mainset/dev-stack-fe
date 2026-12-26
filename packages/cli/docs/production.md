@@ -127,6 +127,22 @@ The server doesn't restart itself. When it crashes, the command exits with a cod
 - Don't use `--watch` in production. After a crash it waits for a file to change, and the command never exits.
 - On `SIGTERM` and `SIGINT` the server stops at once, and requests in progress are cut. Take the server out of the load balancer first.
 
+## Health check
+
+An address that tells Docker, Kubernetes or a load balancer that the server answers. A server-rendered app gives it itself, before the path for everything:
+
+```ts
+// config/ssr-server.config.mts, in renderSSRContentByPath
+async '/healthz'() {
+  return {
+    html: 'ok',
+    headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' },
+  };
+},
+```
+
+For a client-rendered app, ask for a file of the build: a `public/healthz.txt`.
+
 ## Reverse proxy
 
 The server speaks plain HTTP and doesn't compress. Put a reverse proxy or a CDN in front of it for HTTPS, compression and caching.
@@ -153,10 +169,11 @@ A client-rendered build doesn't need `serve-static`. Upload what is inside `dist
 
 ## Common mistakes
 
-| You see                                                     | Why                                                          | What to do                                                                         |
-| ----------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `ms-cli: not found` in the container                        | `@mainset/cli` is in `devDependencies`                       | Move it to `dependencies`                                                          |
-| `Cannot find module '…/dist/private/ssr-server.config.mjs'` | `dist` is not in the image, or it is a client-rendered build | Copy `dist`; build and serve with the same `--serveMode`                           |
-| `Cannot find module '…/package.json'`                       | The server reads the app's name from it                      | Copy `package.json` too, and start the command in its folder                       |
-| The container runs, and nothing answers                     | `listenHost` is `127.0.0.1`                                  | Leave `listenHost` out in containers                                               |
-| A changed variable has no effect in the browser             | It was built in                                              | Build again, see [Environment variables](./environment.md#build-time-and-run-time) |
+| You see                                                     | Why                                                              | What to do                                                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `ms-cli: not found` in the container                        | `@mainset/cli` is in `devDependencies`                           | Move it to `dependencies`                                                          |
+| `husky: not found` while the image is built                 | `npm ci --omit=dev` runs the `prepare` script too, without husky | `"prepare": "husky                                                                 |     | true"` |
+| `Cannot find module '…/dist/private/ssr-server.config.mjs'` | `dist` is not in the image, or it is a client-rendered build     | Copy `dist`; build and serve with the same `--serveMode`                           |
+| `Cannot find module '…/package.json'`                       | The server reads the app's name from it                          | Copy `package.json` too, and start the command in its folder                       |
+| The container runs, and nothing answers                     | `listenHost` is `127.0.0.1`                                      | Leave `listenHost` out in containers                                               |
+| A changed variable has no effect in the browser             | It was built in                                                  | Build again, see [Environment variables](./environment.md#build-time-and-run-time) |

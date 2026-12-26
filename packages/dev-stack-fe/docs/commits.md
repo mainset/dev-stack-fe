@@ -35,12 +35,12 @@ commitlint --edit "$1"
 Git doesn't run them until Husky has set them up. The `prepare` script does it, after every `npm install`:
 
 ```bash
-npm pkg set scripts.prepare=husky
+npm pkg set scripts.prepare="husky || true"
 npm run prepare
 ```
 
 - Run it in the folder with `.git`: in a monorepo, the root.
-- Installs without `devDependencies` don't have Husky and fail on `prepare`. If you have them, use `"prepare": "husky || true"`.
+- `|| true` is for installs without `devDependencies`, as in a Docker image: they run `prepare` too, and fail without Husky.
 - To skip the hooks for one commit: `git commit --no-verify`. For a whole environment: `HUSKY=0`.
 
 ## What a message looks like
