@@ -17,8 +17,8 @@ class ProcessManager {
   }
 
   private setupCleanupHandlers(): void {
-    process.on('SIGINT', () => this.cleanup('SIGINT'));
-    process.on('SIGTERM', () => this.cleanup('SIGTERM'));
+    process.on('SIGINT', () => this.cleanupOnSignal('SIGINT'));
+    process.on('SIGTERM', () => this.cleanupOnSignal('SIGTERM'));
     process.on('uncaughtException', (error) => {
       console.error('Uncaught Exception:', error);
       // NOTE: with a code, or a crash passes for a success (in CI, in Docker)
@@ -41,10 +41,17 @@ class ProcessManager {
     this.processes.clear();
   }
 
-  private cleanup(signal: string, exitCode?: number): void {
-    console.log(`\nCleaning up processes (signal: ${signal})...`);
+  private cleanup(reason: string, exitCode?: number): void {
+    console.log(`\nCleaning up processes (signal: ${reason})...`);
     this.killTrackedProcesses();
     process.exit(exitCode);
+  }
+
+  private cleanupOnSignal(signal: string): void {
+    // NOTE: after the other listeners of the signal, which came later than this
+    // one: webpack runs in this process in the SSR dev server, and its plugins
+    // stop the processes they started (Module Federation's type workers) here
+    setImmediate(() => this.cleanup(signal));
   }
 
   trackProcess(proc: ChildProcess): void {

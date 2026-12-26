@@ -160,6 +160,11 @@ function execImmediateVitest({
     vitestEntryPath,
     [
       watch ? 'watch' : 'run',
+      // NOTE: before another option: a file filter after a bare {--changed} would
+      // be its base
+      ...(changed
+        ? [changed === true ? '--changed' : `--changed=${changed}`]
+        : []),
       '--root',
       runtimePathById.root,
       '--config',
@@ -167,9 +172,6 @@ function execImmediateVitest({
         ? path.resolve(runtimePathById.root, configPath)
         : getVitestConfigPath(),
       ...(coverage ? ['--coverage'] : []),
-      ...(changed
-        ? [changed === true ? '--changed' : `--changed=${changed}`]
-        : []),
       ...runnerArgs,
     ],
     {

@@ -6,6 +6,7 @@ import {
   execImmediateTypeScriptCheckSourceCode,
   execImmediateTypeScriptCompileSourceCode,
   getTscCLICommandPath,
+  isTypeScriptCheckOnlyConfig,
   runStreamingTypeScriptCompileSourceCode,
 } from './process-runner-chunks/index.mjs';
 import { resolveCustomConfigPath } from './resolve-config-path.mjs';
@@ -54,7 +55,18 @@ function registerSourceCodeCommand(program: Command) {
           return;
         }
 
-        if (exec === 'check') {
+        // NOTE: {compile} with {noEmit} is how a type check was run before {check}
+        // was there: it writes nothing, so it must not empty {dist} either
+        const isCheckOnlyConfig =
+          exec === 'compile' && isTypeScriptCheckOnlyConfig(compileParams);
+
+        if (isCheckOnlyConfig) {
+          console.warn(
+            `\n⚠️  "${config}" has "noEmit": the types are checked, and no file is written. ms-cli source-code --exec check does the same.`,
+          );
+        }
+
+        if (exec === 'check' || isCheckOnlyConfig) {
           execImmediateTypeScriptCheckSourceCode(compileParams);
 
           console.log('\n✅ Type check completed successfully\n');

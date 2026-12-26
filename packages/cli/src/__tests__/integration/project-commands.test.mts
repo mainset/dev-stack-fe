@@ -4,6 +4,8 @@
 // They run the built CLI: `pnpm build` comes first.
 import { afterAll, describe, expect, it } from '@mainset/cli/test';
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -13,6 +15,7 @@ import {
   createProject,
   fetchOnceUp,
   getFreePort,
+  linkPackages,
   readFakeToolCalls,
   removeProjects,
   runCLI,
@@ -20,6 +23,7 @@ import {
   startCLI,
   waitForExit,
   waitForFakeToolCalls,
+  waitForOutput,
 } from '../helpers/cli-project.mjs';
 
 const RUN__TIMEOUT_MS = 60_000;
@@ -87,6 +91,26 @@ describe.concurrent('ms-cli', { timeout: RUN__TIMEOUT_MS }, () => {
 
     expect(output).toContain('nobody catches this');
     expect(status).toBe(1);
+  });
+
+  it('lets what runs in its process stop too, when it is told to', async () => {
+    const utilsUrl = pathToFileURL(
+      path.join(CLI_PACKAGE_PATH, 'dist/esm/utils/index.mjs'),
+    ).href;
+    const child = spawnNode(createProject(), [
+      '--input-type=module',
+      '--eval',
+      `await import(${JSON.stringify(utilsUrl)});
+       process.on('SIGTERM', () => console.log('a plugin stopped its workers'));
+       setInterval(() => {}, 1000);
+       console.log('ready');`,
+    ]);
+    const exit = waitForExit(child);
+
+    await waitForOutput(child, 'ready');
+    child.kill('SIGTERM');
+
+    expect((await exit).output).toContain('a plugin stopped its workers');
   });
 });
 
@@ -277,6 +301,92 @@ describe.concurrent(
       }
     });
 
+    it.each([
+      ['no {serveStatics}', ''],
+      ['only a {publicPath}', `serveStatics: [{ publicPath: '/' }],`],
+    ])(
+      "never serves the server's own code, with %s",
+      async (_, serveStatics) => {
+        const port = await getFreePort();
+        const server = startCLI(
+          createProject({
+            'dist/public/js/main.js': 'the script',
+            'dist/private/ssr-server.config.mjs': `export default { listenPort: ${port}, ${serveStatics} renderSSRContentByPath: { '/{*any}': async () => ({ html: '<p>the page</p>' }) } };`,
+          }),
+          ['web-app', '--exec', 'serve-static'],
+        );
+
+        try {
+          const code = await fetchOnceUp(
+            `http://localhost:${port}/private/ssr-server.config.mjs`,
+          );
+          const script = await fetch(`http://localhost:${port}/js/main.js`);
+
+          expect(await code.text()).toBe('<p>the page</p>');
+          expect(await script.text()).toBe('the script');
+        } finally {
+          server.kill();
+        }
+      },
+    );
+
+    it('forwards a WebSocket that is its first request', async () => {
+      const target = http.createServer();
+      target.on('upgrade', (req, socket) => {
+        socket.end(
+          `HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nX-Path: ${req.url}\r\n\r\n`,
+        );
+      });
+      await new Promise<void>((resolve) => {
+        target.listen(0, '127.0.0.1', resolve);
+      });
+
+      const { port: targetPort } = target.address() as AddressInfo;
+      const port = await getFreePort();
+      const server = startCLI(
+        createProject({
+          'dist/index.html': '<p>the app</p>',
+          'config/serve-static.config.json': JSON.stringify({
+            listenPort: port,
+            proxyConfigByPath: {
+              '/live/': {
+                pathFilter: '/live/',
+                target: `http://127.0.0.1:${targetPort}`,
+                ws: true,
+              },
+            },
+          }),
+        }),
+        ['web-app', '--exec', 'serve-static', '--serveMode', 'csr'],
+      );
+
+      try {
+        await waitForOutput(server, 'listening at');
+
+        const upgradedPath = await new Promise((resolve, reject) => {
+          http
+            .get({
+              host: 'localhost',
+              port,
+              path: '/live/chat',
+              headers: { Connection: 'Upgrade', Upgrade: 'websocket' },
+              timeout: 5000,
+            })
+            .on('upgrade', (response, socket) => {
+              socket.destroy();
+              resolve(response.headers['x-path']);
+            })
+            .on('timeout', () => reject(new Error('not forwarded')))
+            .on('error', reject);
+        });
+
+        expect(upgradedPath).toBe('/live/chat');
+      } finally {
+        server.kill();
+        target.close();
+      }
+    });
+
     it('listens on PORT when the config names no port', async () => {
       const port = await getFreePort();
       const server = startCLI(
@@ -460,8 +570,28 @@ describe.concurrent('ms-cli source-code', { timeout: RUN__TIMEOUT_MS }, () => {
 
     expect(status).toBe(0);
     expect(readFakeToolCalls(projectPath)).toMatchObject([
+      { tool: 'tsc', args: ['--showConfig', '--project', configPath] },
       { tool: 'tsc', args: ['--project', configPath] },
     ]);
+  });
+
+  it('only checks the types with a config that writes nothing, and keeps the last build', async () => {
+    const projectPath = createProject({
+      ...BUILT_FILE,
+      'src/index.ts': 'export const a = 1;',
+      'tsconfig.base.json': '{ "compilerOptions": { "noEmit": true } }',
+      'tsconfig.json': '{ "extends": "./tsconfig.base.json" }',
+    });
+    linkPackages(projectPath, {
+      '@mainset/dev-stack-fe': path.join(CLI_PACKAGE_PATH, '../dev-stack-fe'),
+    });
+    const { status, output } = await runCLI(projectPath, [
+      ...['source-code', '--exec', 'compile'],
+    ]);
+
+    expect(status).toBe(0);
+    expect(output).toContain('source-code --exec check');
+    expect(hasBuiltFile(projectPath)).toBe(true);
   });
 
   it('checks the types, and keeps the last build', async () => {

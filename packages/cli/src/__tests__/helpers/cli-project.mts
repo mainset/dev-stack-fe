@@ -157,6 +157,26 @@ async function waitForExit(child: ReturnType<typeof spawnNode>) {
   return { status, output: `${stdout}${stderr}` };
 }
 
+/** Resolves once {child} has printed {expectedOutput}, and fails if it ends before. */
+const waitForOutput = (
+  child: ReturnType<typeof spawnNode>,
+  expectedOutput: string,
+) =>
+  new Promise<void>((resolve, reject) => {
+    let output = '';
+
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+
+      if (output.includes(expectedOutput)) {
+        resolve();
+      }
+    });
+    child.on('close', () => {
+      reject(new Error(`It ended without "${expectedOutput}": ${output}`));
+    });
+  });
+
 /** Runs `ms-cli <args>` in {cwd} to its end. */
 const runCLI = (
   cwd: string,
@@ -215,5 +235,6 @@ export {
   startCLI,
   waitForExit,
   waitForFakeToolCalls,
+  waitForOutput,
   writeFiles,
 };

@@ -1,5 +1,5 @@
 import express, { type Express } from 'express';
-import type { Options } from 'http-proxy-middleware';
+import type { Options, RequestHandler } from 'http-proxy-middleware';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import type { AddressInfo, ListenOptions } from 'net';
 import path from 'path';
@@ -80,6 +80,8 @@ class ExpressBaseApp {
   readonly listenPort: number;
   /** The address the app's config asks for. Default: every address. */
   readonly listenHost: string | undefined;
+  /** The proxy rules that forward WebSockets too. */
+  private readonly webSocketProxies: RequestHandler[] = [];
 
   // ========== Constructor ==========
   constructor(customExpressConfig: Partial<ExpressBaseAppConfig> = {}) {
@@ -145,7 +147,13 @@ class ExpressBaseApp {
     proxyConfigByPath = {},
   }: Pick<ExpressBaseAppConfig, 'proxyConfigByPath'>) {
     getActiveProxyRules(proxyConfigByPath).forEach((proxyConfig) => {
-      this.app.use(createProxyMiddleware(proxyConfig));
+      const proxyMiddleware = createProxyMiddleware(proxyConfig);
+
+      this.app.use(proxyMiddleware);
+
+      if (proxyConfig.ws) {
+        this.webSocketProxies.push(proxyMiddleware);
+      }
     });
   }
 
@@ -243,6 +251,13 @@ class ExpressBaseApp {
     // NOTE: typed here: Express takes the options object as {handle: any}
     const listenOptions: ListenOptions = { port, host: hostname };
     const server = this.app.listen(listenOptions, handleListening);
+
+    // NOTE: the middleware learns of the server from its first request, and forwards
+    // no WebSocket before: after a restart, a page that is still open connects
+    // again without asking for anything else
+    this.webSocketProxies.forEach(({ upgrade }) => {
+      server.on('upgrade', upgrade);
+    });
   }
 }
 

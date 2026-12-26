@@ -4,9 +4,10 @@ import type {
   Request as ExpressRequest,
   Response as ExpressResponse,
 } from 'express';
+import path from 'path';
 
+import { runtimePathById } from '../../runtime/index.mjs';
 import { ExpressBaseApp } from '../express-base-app/index.mjs';
-import global from './global.mjs';
 import { ssrDevRender } from './ssr-dev-render.mjs';
 import type { SSRRenderResult } from './ssr-server-config-loader.mjs';
 import { ssrServerConfig } from './ssr-server-config-loader.mjs';
@@ -15,11 +16,21 @@ import { ssrServerConfig } from './ssr-server-config-loader.mjs';
 // actually sent; {set-cookie} is re-applied separately (see sendThrownResponse).
 const SKIPPED_THROWN_RESPONSE_HEADERS = ['content-length', 'set-cookie'];
 
-const { renderSSRContentByPath, ...customExpressConfig } = ssrServerConfig;
+const {
+  renderSSRContentByPath,
+  serveStatics = [{}],
+  ...customExpressConfig
+} = ssrServerConfig;
 
-global.init();
-
-const expressBaseApp = new ExpressBaseApp(customExpressConfig);
+const expressBaseApp = new ExpressBaseApp({
+  ...customExpressConfig,
+  // !IMPORTANT: not {ExpressBaseApp}'s own default, the whole {dist}: an SSR build
+  // has the server's code in {dist/private}, and anyone could download it
+  serveStatics: serveStatics.map((serveStaticConfig) => ({
+    rootPath: path.join(runtimePathById.dist, 'public'),
+    ...serveStaticConfig,
+  })),
+});
 const { app } = expressBaseApp;
 
 // NOTE: in production the SSR server usually sits behind a reverse proxy that
