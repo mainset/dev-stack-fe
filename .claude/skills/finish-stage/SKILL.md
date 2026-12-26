@@ -29,7 +29,10 @@ Finish the work we did, in every repository it touched. Arguments: $ARGUMENTS
    If the rebase brought in changes of others, run the checks again before the push. After the merge, `git log -1 --format='%an' origin/main` has to name who wrote it, not the app.
 
 6. **Sync.** Pull `main` in each local checkout, and check that it holds everything: `git diff <your branch> origin/main` shows only what others merged. If a checkout has someone's branch or changes, leave it and say so.
-7. **Clean up** what is left from the work, on GitHub and here: merged branches, worktrees, agents' branches, dev servers, containers. If something isn't yours, or holds work that isn't merged, leave it and name it.
+7. **Clean up,** on GitHub and here: branches, worktrees, dev servers and containers of this work, with those of your agents. Then `git worktree list` and `git branch -vv` in each repository, for what other chats left behind:
+   - **Remove** a worktree and its branch when its pull request is merged (`gh pr list --head <branch> --state merged`), it has no commit that came after the merge, and `git status` in it is empty. It doesn't matter who made it.
+   - **Leave, and name in the report,** everything else: work that isn't merged or committed, and a branch without commits or a pull request, because a chat may have just started there.
+   - Use `git worktree remove` without `--force`: it refuses when something would be lost.
 8. **Report,** short:
    - what works now;
    - what you did not check;

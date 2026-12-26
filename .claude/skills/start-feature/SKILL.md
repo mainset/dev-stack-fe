@@ -60,7 +60,7 @@ Then stop, and wait until the owner agrees with the plan and its scenarios.
 
 ## 5. Build, stage by stage
 
-1. A branch from a fresh `origin/main`, with the same name in every repository.
+1. A worktree of your own with a branch from a fresh `origin/main`, in every repository you change, with the same branch name in each. Never work in the main folder: other chats use it too. The command is in `AGENTS.md`, "Contributing".
 2. Scenario by scenario: the failing test, the least code that passes, then clean up. Security scenarios aren't left for the end.
 3. Split work between agents when the parts don't depend on each other, each in its own worktree. Check their work yourself: read what they changed, run the tests, and don't pass on what you haven't seen.
 4. Write the docs in the same stage: how to use it, and why it is built this way, in the places `AGENTS.md` names. A decision says what was weighed, and what would make us choose again.

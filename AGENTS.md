@@ -43,8 +43,8 @@ pnpm test                                 # unit and integration tests
 pnpm test packages/cli                    # those of one folder
 pnpm --filter @mainset/cli test:e2e       # end-to-end, alone: it edits apps/example-react
 
-# Coverage of what your branch changed: fails under 95%
-pnpm test --changed origin/main --coverage --coverage.thresholds.lines=95
+# The tests of what your branch changed. Fails when one of its files is under 95%
+pnpm test:changed
 ```
 
 - Node 26.15.1 or later (`engines`). Check `node -v` first: a shell may start with an older one (`nvm use 26`).
@@ -78,7 +78,7 @@ These packages run on developers' machines and in CI, next to their keys.
 3. **The test's name says the behavior,** in the scenario's words: `it('names the port when another program uses it')`.
 4. **The cheapest kind that proves it:** a unit test for a rule, an integration test for a command and what it writes, an e2e test for a new app from `init` to its page.
 5. **Check results, not calls.** Fake only what isn't ours. A security test has to fail when its check is removed.
-6. **Coverage: at least 95% of the lines** of the files you add or change (the command is below). A whole repository is never lower after your change. The count here is 35% (2026-12-27) and too low: many tests start the built CLI as a program of its own, and the count doesn't see what runs there. So a command is proven by its integration test: name that test in the pull request in place of the number. Everything a unit test can call reaches 95%. When a small fix lands in a big untested file, test what you changed, and say in the pull request what is still missing.
+6. **Coverage: never under 95%** of the lines and of the branches, in each file you add or change: `pnpm test:changed` fails below it. The minimum is fixed: it doesn't follow what the repository has today, and a small fix or an old file is no exception. A file you touch that is under it gets its missing tests in the same pull request. Never lower the number, take a file out of the count or hide a line from it: split code that a test can't reach until it can. The count doesn't see a program that a test starts, so a command's code is also called directly, by a unit test. Only the owner makes an exception.
 
 Where tests are, and what they import: [Conventions](#conventions).
 
@@ -104,7 +104,12 @@ The packages are released apart from each other. `@mainset/cli` and `@mainset/bu
 ## Contributing
 
 1. **Branch from a fresh `origin/main`:** `feat/…`, `fix/…`, `docs/…`. A change across repositories has the same branch name in each.
-2. **Others work here at the same time.** If the checkout has someone's branch or changes, use a git worktree of your own, and run `pnpm install` in it: without it the git hooks that check a commit don't run. Leave branches, servers and files you didn't make alone.
+2. **Work in a git worktree of your own, always.** Other chats and people work on this repository at the same time, and a folder that looks free may be taken a minute later. The main folder stays on `main`. Run `pnpm install` in the worktree: without it the git hooks that check a commit don't run. Leave branches, servers and files you didn't make alone.
+
+   ```bash
+   git fetch origin && git worktree add -b feat/<topic> ../dev-stack-fe.<topic> origin/main
+   ```
+
 3. **One stage, one pull request** in each repository it touches, small enough to review.
 4. **Commits** are [Conventional Commits](packages/dev-stack-fe/docs/commits.md) with the package as the scope, and say what changes for the user: `fix(bundler-webpack): a remote that failed is tried again`. Lines have 100 characters at most.
 5. **The author of a commit is who wrote it.** An AI agent never commits as the computer's git user. Claude is `Claude <noreply@anthropic.com>`; another AI uses its own name and its vendor's address. Check `git var GIT_AUTHOR_IDENT` before the first commit.
@@ -114,7 +119,7 @@ The packages are released apart from each other. `@mainset/cli` and `@mainset/bu
    - a feature becomes one commit;
    - small bug fixes, up to five in one pull request, stay one commit each;
    - both with "Rebase and merge". GitHub's "Squash and merge" would make the app the author, so squash a feature on its branch first ([the commands](.claude/skills/finish-stage/SKILL.md)).
-9. **After the merge:** update local `main`, and remove your branches and worktrees.
+9. **After the merge:** update local `main`, and remove the branches and worktrees that are merged: yours, your agents', and those other chats left behind. What isn't merged stays.
 
 **Only when the owner asks for it:** publishing a package, running a release.
 

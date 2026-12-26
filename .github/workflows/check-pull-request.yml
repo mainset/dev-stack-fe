@@ -27,6 +27,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # NOTE: all of the history: `test:changed` compares with origin/main
+          fetch-depth: 0
 
       - uses: ./.github/actions/install-and-cache-dependencies
 
@@ -38,6 +40,11 @@ jobs:
 
       - name: Unit and integration tests
         run: pnpm test
+
+      # NOTE: not on main: there is nothing to compare it with
+      - name: At least 95% coverage in every changed file
+        if: github.ref != 'refs/heads/main'
+        run: pnpm run test:changed
 
       # The CLI's dev server, no browser
       - name: E2e tests
