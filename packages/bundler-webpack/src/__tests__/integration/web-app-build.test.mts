@@ -134,17 +134,23 @@ const getFreePort = () =>
     });
   });
 
-async function fetchOnceUp(url: string, attempts = 200): Promise<Response> {
+/** The answer of {server}, once it listens. Fails as soon as it exits. */
+async function fetchOnceUp(
+  url: string,
+  server: ChildProcess,
+): Promise<Response> {
   try {
     return await fetch(url);
   } catch (error) {
-    if (attempts === 0) {
-      throw error;
+    if (server.exitCode !== null) {
+      throw new Error(`The server exited with ${server.exitCode}`, {
+        cause: error,
+      });
     }
 
     await setTimeout(100);
 
-    return fetchOnceUp(url, attempts - 1);
+    return fetchOnceUp(url, server);
   }
 }
 
@@ -160,7 +166,7 @@ async function fetchServerPage(appPath: string) {
   servers.push(server);
 
   const origin = `http://localhost:${port}`;
-  const response = await fetchOnceUp(`${origin}/en/docs/page`);
+  const response = await fetchOnceUp(`${origin}/en/docs/page`, server);
   const html = await response.text();
 
   if (!response.ok) {
@@ -248,31 +254,33 @@ describe('the dev server of a client-rendered app', () => {
   let origin: string;
 
   beforeAll(async () => {
-    const appPath = createApp();
+    const appPath = createApp({
+      // NOTE: a new app has no {.env} yet: the rule is off, the server starts
+      'config/proxy.config.mjs': `export default { '/api/': { pathFilter: '/api/', target: process.env.MISSING_URL } };`,
+    });
     const port = await getFreePort();
 
     // NOTE: not through `ms-cli`, which opens a browser
-    servers.push(
-      spawnNode(
-        appPath,
-        [
-          path.join(BUNDLER_PATH, 'node_modules/webpack/bin/webpack.js'),
-          'serve',
-          '--config',
-          path.join(
-            BUNDLER_PATH,
-            'dist/esm/webpack-config/dev-server.csr.config.mjs',
-          ),
-        ],
-        {
-          NODE_ENV: 'development',
-          MS_CLI__WEBPACK_SERVE_MODE: 'csr',
-          PORT: String(port),
-        },
-      ),
+    const server = spawnNode(
+      appPath,
+      [
+        path.join(BUNDLER_PATH, 'node_modules/webpack/bin/webpack.js'),
+        'serve',
+        '--config',
+        path.join(
+          BUNDLER_PATH,
+          'dist/esm/webpack-config/dev-server.csr.config.mjs',
+        ),
+      ],
+      {
+        NODE_ENV: 'development',
+        MS_CLI__WEBPACK_SERVE_MODE: 'csr',
+        PORT: String(port),
+      },
     );
+    servers.push(server);
     origin = `http://localhost:${port}`;
-    await fetchOnceUp(origin);
+    await fetchOnceUp(origin, server);
   }, RUN__TIMEOUT_MS);
 
   it("serves the app and its `public` folder, not the project's files", async () => {

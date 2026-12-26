@@ -1,9 +1,12 @@
-import { runtimePathById } from '@mainset/cli/runtime';
+import { getActiveProxyRules, runtimePathById } from '@mainset/cli/runtime';
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import type { Configuration as WebpackConfig } from 'webpack';
-import type { Configuration as DevServerConfig } from 'webpack-dev-server';
+import type {
+  Configuration as DevServerConfig,
+  ProxyConfigArrayItem,
+} from 'webpack-dev-server';
 import { merge } from 'webpack-merge';
 
 import type { WebAppPaths } from './webapp-paths.mjs';
@@ -11,9 +14,11 @@ import { resolveWebAppPaths } from './webapp-paths.mjs';
 import { generateCsrWebappEnvBasedConfig } from './webapp.csr.config.mjs';
 
 const proxyConfigPath = path.join(runtimePathById.config, 'proxy.config.mjs');
-const proxyConfigByPath = fs.existsSync(proxyConfigPath)
-  ? (await import(pathToFileURL(proxyConfigPath).href)).default
-  : {};
+const proxyRules: ProxyConfigArrayItem[] = fs.existsSync(proxyConfigPath)
+  ? getActiveProxyRules(
+      (await import(pathToFileURL(proxyConfigPath).href)).default,
+    )
+  : [];
 
 /** A client-rendered app served by webpack-dev-server, built from {paths} */
 const generateCsrDevServerWebappEnvBasedConfig = (
@@ -29,7 +34,7 @@ const generateCsrDevServerWebappEnvBasedConfig = (
       static: false,
       historyApiFallback: true,
       hot: true,
-      proxy: Object.values(proxyConfigByPath),
+      proxy: proxyRules,
     },
   });
 
