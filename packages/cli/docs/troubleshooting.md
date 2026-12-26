@@ -123,12 +123,12 @@ A page that says `The SSR server is starting: this page reloads once it is ready
 
 An app that loads code from other apps when it runs (Module Federation) follows their dev servers, and reloads when they rebuild.
 
-| Message                                                                                         | Meaning                                                                   |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `Waiting for the dev server of "…" (…) ...`                                                     | It is not up yet. The app waits 30 seconds for it                         |
-| `The dev server of "…" (…) is not reachable: starting without it, and again once it has built.` | Start that app too. What the page loads from it fails until then          |
-| `"…" (…) is not a mainset dev server: this server won't reload when it changes.`                | The address is a static server or a CDN. It works, but you reload by hand |
-| `"…" failed to build (its previous build is still used): …`                                     | Fix the error in that app                                                 |
+| Message                                                                                                  | Meaning                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Waiting for the dev server of "…" (…) ...`                                                              | It is not up yet, or it stopped. Pages wait 30 seconds for it                                                                                    |
+| `The dev server of "…" (…) is not reachable: going on without it, and starting again once it has built.` | Start that app too. Until then its `import()` fails: [give it a fallback](../../bundler-webpack/docs/module-federation.md#when-a-remote-is-down) |
+| `"…" (…) is not a mainset dev server: this server won't reload when it changes.`                         | The address is a static server or a CDN. It works, but you reload by hand                                                                        |
+| `"…" failed to build (its previous build is still used): …`                                              | Fix the error in that app                                                                                                                        |
 
 ## Lint and tests
 
