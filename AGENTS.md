@@ -32,15 +32,15 @@ Be a senior product engineer and a critical partner, not an assistant who agrees
 
 ## Structure
 
-| Folder                     | What it is                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------- |
-| `packages/cli`             | `@mainset/cli`: the `ms-cli` command and the servers it starts                        |
-| `packages/bundler-webpack` | `@mainset/bundler-webpack`: webpack presets, Module Federation                        |
-| `packages/builder-rslib`   | `@mainset/builder-rslib`: Rslib presets                                               |
-| `packages/dev-stack-fe`    | `@mainset/dev-stack-fe`: shared configs. It ships its sources, there is no build      |
-| `packages/toolkit-js`      | `@mainset/toolkit-js`: runtime functions, no dependencies                             |
-| `apps/example-react`       | The app the end-to-end tests run. `ms-cli init` creates the same one: keep both equal |
-| `docs`                     | What is about all packages. The docs of one package are in its own `docs`             |
+| Folder                     | What it is                                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `packages/cli`             | `@mainset/cli`: the `ms-cli` command and the servers it starts                                                   |
+| `packages/bundler-webpack` | `@mainset/bundler-webpack`: webpack presets, Module Federation                                                   |
+| `packages/builder-rslib`   | `@mainset/builder-rslib`: Rslib presets                                                                          |
+| `packages/dev-stack-fe`    | `@mainset/dev-stack-fe`: shared configs. It ships its sources, there is no build                                 |
+| `packages/toolkit-js`      | `@mainset/toolkit-js`: runtime functions, no dependencies                                                        |
+| `apps/example-react`       | The app the end-to-end tests run. `ms-cli init` creates the same one: keep both equal                            |
+| `docs`                     | What is about all packages, and why each one is built the way it is. How to use one package is in its own `docs` |
 
 The packages build themselves with `@mainset/cli`, so the order matters: cli, toolkit-js, the builders. `pnpm run s:i` does all of it after cloning.
 
