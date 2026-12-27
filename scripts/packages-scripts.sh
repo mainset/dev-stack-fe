@@ -31,6 +31,10 @@ setup_initial() {
   # Step-2: Install dependencies to register the CLI across monorepo
   pnpm install
 
+  # NOTE: husky comes with one of the packages, so no {prepare} script of the root can call it.
+  # Without this, a new clone or worktree makes commits that no hook has checked
+  ./packages/dev-stack-fe/node_modules/.bin/husky
+
   # Step-3: Steps required before {build:packages} command could be run
   prebuild
 
