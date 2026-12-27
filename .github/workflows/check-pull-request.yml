@@ -17,35 +17,15 @@ permissions:
   contents: read
 
 jobs:
-  # NOTE: the steps are here, not in the shared workflow of `pipeliner`: that
-  # repository is private, and a public one can't use its workflows
   check:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # NOTE: all of the history: `test:changed` compares with origin/main
-          fetch-depth: 0
-
-      - uses: ./.github/actions/install-and-cache-dependencies
-
+    uses: mainset/gh-actions/.github/workflows/check-pull-request.yml@pipelines-v1
+    with:
+      # NOTE: the CLI is built first: installing links its `ms-cli` into the packages
+      install-command: pnpm run ci:preinstall && pnpm install
       # NOTE: before the tests: many of the CLI's run its built files
-      - uses: ./.github/actions/build-packages
-
-      - name: Lint
-        run: pnpm run lint
-
-      - name: Unit and integration tests
-        run: pnpm test
-
-      # NOTE: not on main: there is nothing to compare it with
-      - name: At least 95% coverage in every changed file
-        if: github.ref != 'refs/heads/main'
-        run: pnpm run test:changed
-
+      build-command: pnpm run ci:prebuild && pnpm run build:packages
+      coverage-command: pnpm run test:changed
       # The CLI's dev server, no browser
-      - name: E2e tests
-        run: pnpm --filter @mainset/cli test:e2e
+      e2e-command: pnpm --filter @mainset/cli test:e2e
+      # NOTE: `lint` is ESLint and Stylelint here, not `ms-cli lint`: it has no `--changed`
+      only-changed: false
