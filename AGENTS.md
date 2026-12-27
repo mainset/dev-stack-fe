@@ -111,15 +111,17 @@ The packages are released apart from each other. `@mainset/cli` and `@mainset/bu
    git fetch origin && git worktree add -b feat/<topic> ../dev-stack-fe.<topic> origin/main
    ```
 
-3. **One stage, one pull request** in each repository it touches, small enough to review.
+3. **One chat, one branch, one pull request** in each repository it touches. Its stages, and every fix that comes up on the way, are commits on that branch, never a pull request of their own. If that gets too large to review, say so in the plan: where to split it is the owner's decision.
 4. **Commits** are [Conventional Commits](packages/dev-stack-fe/docs/commits.md) with the package as the scope, and say what changes for the user: `fix(bundler-webpack): a remote that failed is tried again`. Lines have 100 characters at most.
 5. **The author of a commit is who wrote it.** An AI agent never commits as the computer's git user. Claude is `Claude <noreply@anthropic.com>`; another AI uses its own name and its vendor's address. Check `git var GIT_AUTHOR_IDENT` before the first commit.
 6. **The GitHub App `mainset--dev` opens and merges pull requests,** never a person's account and never as the author. `gh auth status` has to show a `[bot]`.
 7. **Before a pull request:** lint, build, `pnpm test:changed`, and the end-to-end tests if you changed the servers, the bundler or `init`. GitHub runs its checks only when started by hand, so nobody else will notice.
-8. **Merging:**
-   - a feature becomes one commit;
-   - small bug fixes, up to five in one pull request, stay one commit each;
-   - both with "Rebase and merge". GitHub's "Squash and merge" would make the app the author, so squash a feature on its branch first ([the commands](.claude/skills/finish-stage/SKILL.md)).
+8. **Merge once, at the very end, on the owner's word.** `main` keeps one entry for a chat's work, not its history.
+   - Before that, everything is done: the review's findings are fixed, and the small things you would name as "left" are asked about now, not after the merge.
+   - Then say that it's ready: what is in each pull request, and how you would merge it. **Squash,** the usual way: one commit. **Rebase:** its commits stay, five at most, when each is a change somebody would look for or take back alone.
+   - Wait for the answer, also when the request said "fix it and merge it".
+   - Both ways go in with "Rebase and merge". GitHub's "Squash and merge" would make the app the author, so squash on the branch first ([the commands](.claude/skills/finish-stage/SKILL.md)).
+   - What comes up after the merge is a new branch, with an end of its own.
 9. **After the merge:** update local `main`, and remove the branches and worktrees that are merged: yours, your agents', and those other chats left behind. What isn't merged stays.
 
 **Only when the owner asks for it:** publishing a package, running a release.

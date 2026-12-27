@@ -52,7 +52,7 @@ In the chat, not in a file: this repository is public. Once it's agreed, it beco
 - **Security:** who might attack, what stops them, what they would have if it didn't.
 - **Cost:** what it adds to what people download, to a build's time and to what we maintain.
 - **For those who use it already:** what breaks, and what they have to do.
-- **Stages:** each one useful alone, with its scenarios, and one pull request in each repository it touches.
+- **Stages:** each one useful alone, with its scenarios. They are commits on one branch, and one pull request in each repository. If that is too large to review, propose where to split it.
 - **What only the owner can do** (a release, an account), with the exact steps, and before which stage.
 - **Later, without a rewrite:** what we expect to add, and where it will fit.
 
@@ -65,4 +65,4 @@ Then stop, and wait until the owner agrees with the plan and its scenarios.
 3. Split work between agents when the parts don't depend on each other, each in its own worktree. Check their work yourself: read what they changed, run the tests of that, and don't pass on what you haven't seen.
 4. Write the docs in the same stage: how to use it, and why it is built this way, in the places `AGENTS.md` names. A decision says what was weighed, and what would make us choose again.
 5. When a decision comes up that the plan doesn't have, and it is expensive to change later, ask.
-6. After a stage, stop and report. If the owner asked to go on by yourself, follow `.claude/skills/finish-stage/SKILL.md` and start the next stage, until something needs the owner.
+6. After a stage, commit it, stop and report. If the owner asked to go on by yourself, start the next one on the same branch, until something needs the owner. Nothing is merged between stages: that comes once, when all of them are done (`.claude/skills/finish-stage/SKILL.md`).
