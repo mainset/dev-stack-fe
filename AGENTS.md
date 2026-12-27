@@ -160,7 +160,8 @@ Every app, package and service keeps its plans and docs in its own folder, next 
 
 <!-- /agents:plans-and-docs -->
 
-**How to use a package** is written here, in the package's `README.md` and `docs/`, not in the docs repository: the docs site imports it from the package. See [Docs](#docs).
+- **How to use a package** is written here, in the package's `README.md` and `docs/`, not in the docs repository: the docs site imports it from the package. See [Docs](#docs).
+- **Why it is built this way** goes to `docs/` in the root, also when it's about one package: a package's own `docs/` is published with it and shown on the docs site.
 
 ## Contributing
 
@@ -194,6 +195,8 @@ Every app, package and service keeps its plans and docs in its own folder, next 
 When something needs the owner, give the exact steps: where to click or on which machine to run it, what to paste, and what they should see after it.
 
 <!-- /agents:contributing -->
+
+In a new worktree run `pnpm run s:i` instead of `pnpm install`: it also turns on the git hooks.
 
 ### Before a pull request
 
