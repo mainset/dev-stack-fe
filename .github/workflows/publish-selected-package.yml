@@ -68,8 +68,8 @@ jobs:
 
   # !IMPORTANT: this job may publish, so it installs nothing, builds nothing and runs nothing
   # out of the file it takes. That keeps the right to publish, and to write to this repository,
-  # away from the code of every dependency. It says nothing about the file itself: what is in
-  # it was made next to that code, and is as good as the lockfile and the review of it.
+  # away from the code of every dependency. It says nothing about the file itself: that was
+  # made next to that code, so a package that lies can still have changed what is in it.
   publish-selected-package:
     needs: check
     runs-on: ubuntu-latest
