@@ -36,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/install-and-cache-dependencies
+      - uses: ./.github/actions/install-dependencies
 
       - uses: ./.github/actions/build-packages
 
@@ -110,13 +110,23 @@ jobs:
           echo "PACKAGE__VERSION=$PACKAGE__VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_NAME=$PACKAGE__NAME@$PACKAGE__VERSION" >> "$GITHUB_ENV"
 
-      # !IMPORTANT: npm is asked, and not {tar}: a file can hold two package.json, and what
-      # counts is the one npm would publish it by
-      - name: Check that the file is this package in this version
+      # !IMPORTANT: what npm takes out of the file counts more than what this workflow says:
+      # - {publishConfig} can hold any of npm's settings. With a proxy in there, the right to
+      #   publish all of our packages would go through it;
+      # - {tag} wins over `--tag`: a release candidate would be what everybody installs.
+      # So there may be neither. Read with the code that npm publishes with, and not with
+      # {tar}: a file can hold two package.json
+      - name: Check that the file is this package in this version, and nothing more
         run: |
-          FILE__RELEASE="$(npm pack "$RUNNER_TEMP/package/package.tgz" --dry-run --json --ignore-scripts | jq '.[0].id')"
-          if [ "$FILE__RELEASE" != "\"$RELEASE_NAME\"" ]; then
-            echo "❌ Error: expected \"$RELEASE_NAME\", the file is $FILE__RELEASE"
+          FILE__MANIFEST="$(node --eval '
+            const [npm, file] = process.argv.slice(1);
+            require(`${npm}/npm/node_modules/pacote`)
+              .manifest(file, { fullMetadata: true, fullReadJson: true })
+              .then(({ name, version, publishConfig = null, tag = null }) =>
+                console.log(JSON.stringify([`${name}@${version}`, publishConfig, tag])));
+          ' "$(npm root --global)" "$RUNNER_TEMP/package/package.tgz")"
+          if [ "$FILE__MANIFEST" != "[\"$RELEASE_NAME\",null,null]" ]; then
+            echo "❌ Error: expected \"$RELEASE_NAME\" without publishConfig and tag, the file is $FILE__MANIFEST"
             exit 1
           fi
 
@@ -153,8 +163,7 @@ jobs:
           fi
 
       # NOTE: npm publishes the file as it is, with a statement of where it was built
-      # (provenance). No token and no .npmrc: npm knows this workflow (Trusted Publishing).
-      # The registry is named, or the package.json in the file could name another
+      # (provenance). No token and no .npmrc: npm knows this workflow (Trusted Publishing)
       - name: Publish the package
         run: |
           echo "Publishing \"$RELEASE_NAME\" under \"$PACKAGE__TAG_NAME\" tag"

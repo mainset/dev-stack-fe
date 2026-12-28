@@ -38,8 +38,8 @@ const write = (path: string, text: string) => {
   writeFileSync(join(dir, path), text);
 };
 
-const manifest = (name: string, version: string) =>
-  JSON.stringify({ name, version });
+const manifest = (name: string, version: string, more = {}) =>
+  JSON.stringify({ name, version, ...more });
 
 /** The file `check` hands over, with these files in it */
 function handOver(files: Record<string, string>) {
@@ -142,12 +142,13 @@ beforeEach(() => {
   program(
     'npm',
     `case "$1" in
-  pack) exec "$NODE" "$NPM" "$@" ;;
+  root) exec "$NODE" "$NPM" "$@" ;;
   view) [ "$2" = "\${ON_NPM:-}" ] ;;
   *) echo "npm $*" >> "$ASKED"; [ -z "\${NPM_REFUSES:-}" ] ;;
 esac`,
   );
-  for (const name of ['pnpm', 'npx', 'node', 'curl'])
+  program('node', 'exec "$NODE" "$@"');
+  for (const name of ['pnpm', 'npx', 'curl'])
     program(name, `echo "${name} has no place here" >&2; exit 1`);
   program('gh', 'echo "gh $*" >> "$ASKED"');
   program('git', 'echo "feat: something new"');
@@ -178,10 +179,27 @@ describe('the jobs', () => {
     ]);
     expect(PUBLISHING.match(/uses: /gu)).toHaveLength(3);
     expect(PUBLISHING).toMatch(/^ +package-manager-cache: false$/mu);
-    expect(PUBLISHING).not.toMatch(/\bpnpm\b|\bnpx\b|\bnode -|\byarn\b/u);
+    expect(PUBLISHING).not.toMatch(
+      /\bpnpm\b|\bnpx\b|\byarn\b|\btar\b|\bunzip\b/u,
+    );
+    // Its own few lines, and nothing out of the file.
+    expect(PUBLISHING.match(/\bnode .*/gu)).toEqual(["node --eval '"]);
     expect(
       [...PUBLISHING.matchAll(/\bnpm (\S+)/gu)].map(([, command]) => command),
-    ).toEqual(['pack', 'view', 'publish']);
+    ).toEqual(['root', 'view', 'publish']);
+  });
+
+  it('takes no dependency from a cache where the file is made', () => {
+    const actions = [...WORKFLOW.matchAll(/uses: \.\/(.+)/gu)].map(
+      ([, folder]) =>
+        readFileSync(
+          join(import.meta.dirname, '../..', folder!, 'action.yml'),
+          'utf8',
+        ),
+    );
+    expect(actions.length).toBeGreaterThan(0);
+    for (const text of [WORKFLOW, ...actions])
+      expect(text).not.toMatch(/actions\/cache|\bcache: (?!false)/u);
   });
 });
 
@@ -233,6 +251,33 @@ describe('the job that publishes', () => {
       {
         'package/package.json': manifest(PACKAGE, VERSION),
         'x/package.json': manifest('@mainset/two', '9.0.1'),
+      },
+    ],
+    [
+      // npm takes any setting of its own from there: through this proxy, the right to publish
+      // all of our packages would go to whoever runs it
+      'the right one, with settings for npm',
+      {
+        'package/package.json': manifest(PACKAGE, VERSION, {
+          publishConfig: {
+            'https-proxy': 'http://proxy.invalid',
+            'strict-ssl': false,
+          },
+        }),
+      },
+    ],
+    [
+      'the right one, with settings for npm behind it',
+      {
+        'package/package.json': manifest(PACKAGE, VERSION),
+        'x/package.json': manifest(PACKAGE, VERSION, { publishConfig: {} }),
+      },
+    ],
+    [
+      // … and this one wins over `--tag`
+      'the right one, with a tag of its own',
+      {
+        'package/package.json': manifest(PACKAGE, VERSION, { tag: 'latest' }),
       },
     ],
     ['no package', { 'package/README.md': 'Hello' }],
