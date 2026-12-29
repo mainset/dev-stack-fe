@@ -1,5 +1,9 @@
-name: Install and Cache Dependencies
-description: Setup Node.js, pnpm, and cache
+name: Install Dependencies
+description: Setup Node.js, pnpm, and the dependencies
+
+# !IMPORTANT: nothing from a cache. What is installed here gets into what we publish, and pnpm
+# doesn't notice when a package in its store was changed since: one that did harm would come
+# back out of the cache long after it's gone from the lockfile.
 
 inputs:
   node-registry-url:
@@ -19,18 +23,6 @@ runs:
     #     fi
     #   shell: bash
 
-    # Restore the pnpm store from the cache, if a run already saved one
-    # NOTE: one step is enough — {actions/cache} restores here and saves the
-    # store again when the job ends. The cache is available to other jobs in
-    # the same workflow run, or in future runs, once it has been uploaded.
-    - name: Cache pnpm store
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: .pnpm-store
-        key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-        restore-keys: |
-          ${{ runner.os }}-pnpm-store-
-
     # Setup Node.js
     # NOTE: the major the root package.json's {engines.node} asks for
     - name: Set up Node.js
@@ -38,6 +30,7 @@ runs:
       with:
         node-version: 26
         registry-url: ${{ inputs.node-registry-url }}
+        package-manager-cache: false
 
     # Setup pnpm
     # NOTE: not corepack — Node.js no longer ships it from v25. With no
@@ -45,10 +38,6 @@ runs:
     # {packageManager} names.
     - name: Set up pnpm
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-    - name: Use the cached pnpm store
-      run: pnpm config set store-dir .pnpm-store
-      shell: bash
 
     # Install dependencies
     - name: Install dependencies
